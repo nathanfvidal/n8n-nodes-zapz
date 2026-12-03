@@ -1,0 +1,63 @@
+{
+	"name": "@usezapz/n8n-nodes-zapz",
+	"version": "0.2.0",
+	"description": "Nodes do ZAPZ para o n8n: gatilho com as mensagens e eventos do WhatsApp e ações de envio pela API oficial.",
+	"license": "MIT",
+	"homepage": "https://usezapz.com",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"zapz",
+		"whatsapp",
+		"whatsapp-cloud-api"
+	],
+	"author": {
+		"name": "ZAPZ",
+		"email": "contato@usezapz.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/nathanfvidal/n8n-nodes-zapz"
+	},
+	"bugs": {
+		"url": "https://github.com/nathanfvidal/n8n-nodes-zapz/issues"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"test": "npm run build && node --test test/",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease"
+	},
+	"files": [
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [
+			"dist/credentials/ZapzApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/Zapz/Zapz.node.js",
+			"dist/nodes/ZapzTrigger/ZapzTrigger.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "1.4.2",
+		"eslint": "9.32.0",
+		"prettier": "3.6.2",
+		"release-it": "^21.1.0",
+		"typescript": "5.9.2"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}

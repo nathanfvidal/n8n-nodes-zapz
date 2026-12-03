@@ -1,0 +1,35 @@
+# Publica no npm a cada tag de versão (v0.2.0, v0.3.0...), com provenance.
+# Autenticação por trusted publishing (OIDC do GitHub), sem token guardado: o pacote
+# @usezapz/n8n-nodes-zapz confia neste repositório e neste arquivo (publicar.yml).
+# Roda em ubuntu-latest porque o trusted publishing do npm não aceita runner próprio.
+name: Publicar
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'npm'
+
+      - name: Conferir que a tag é a versão do package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+
+      - run: npm ci
+      - run: npm test
+
+      # Roda lint, build e npm publish com RELEASE_MODE e provenance.
+      - name: Publicar
+        run: npm run release
