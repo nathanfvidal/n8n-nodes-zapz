@@ -63,7 +63,7 @@ como ferramenta de um agente de IA do n8n.
 
 ## Compatibilidade
 
-Feito para o n8n com Node.js 22 ou mais novo. Funciona na conexão pela API oficial da Meta.
+Testado no n8n 3.4.3 (03/12/2026), com mensagem real de WhatsApp indo e voltando pelo gatilho e pelo Enviar Texto. Funciona na conexão pela API oficial da Meta.
 
 ## Licença
 
