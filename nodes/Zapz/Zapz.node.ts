@@ -1,8 +1,8 @@
 import type { INodeProperties, INodeType, INodeTypeDescription } from 'n8n-workflow';
 import { NodeConnectionTypes } from 'n8n-workflow';
 
-// Rotas e campos tirados da referência da API v2 do ZAPZ (usezapz.com/docs, Endpoints). O caminho é
-// {base}/{controller}/{action}/{instance}; a instância vem da credencial, porque cada chave é de uma conexão.
+// Routes and fields from the ZAPZ API v2 reference (usezapz.com/docs, Endpoints). The path is
+// {base}/{controller}/{action}/{instance}; the instance comes from the credential, since each key belongs to one connection.
 const rota = (caminho: string) =>
 	`={{"/${caminho}/" + encodeURIComponent($credentials.instanceName)}}`;
 
@@ -28,11 +28,11 @@ const recursos: INodeProperties = {
 	type: 'options',
 	noDataExpression: true,
 	options: [
-		{ name: 'Contato', value: 'contact' },
-		{ name: 'Conversa', value: 'chat' },
-		{ name: 'Etiqueta', value: 'label' },
-		{ name: 'Formulário', value: 'form' },
-		{ name: 'Mensagem', value: 'message' },
+		{ name: 'Chat', value: 'chat' },
+		{ name: 'Contact', value: 'contact' },
+		{ name: 'Form', value: 'form' },
+		{ name: 'Label', value: 'label' },
+		{ name: 'Message', value: 'message' },
 	],
 	default: 'message',
 };
@@ -45,33 +45,31 @@ const operacoesDeMensagem: INodeProperties = {
 	displayOptions: { show: { resource: ['message'] } },
 	options: [
 		{
-			name: 'Enviar Botões',
+			name: 'Send Buttons',
 			value: 'sendButtons',
-			// eslint-disable-next-line n8n-nodes-base/node-param-operation-option-action-miscased -- a regra apaga letra acentuada
-			action: 'Enviar mensagem com botões',
-			description: 'Mensagem interativa com até 3 botões',
+			action: 'Send a message with buttons',
+			description: 'Send an interactive message with up to 3 reply buttons',
 			routing: { request: { method: 'POST', url: rota('message/sendButtons') } },
 		},
 		{
-			name: 'Enviar Mídia',
+			name: 'Send Media',
 			value: 'sendMedia',
-			// eslint-disable-next-line n8n-nodes-base/node-param-operation-option-action-miscased -- a regra apaga letra acentuada
-			action: 'Enviar imagem, vídeo, áudio ou documento',
-			description: 'Envia mídia a partir de uma URL',
+			action: 'Send media from a URL',
+			description: 'Send media from a public URL',
 			routing: { request: { method: 'POST', url: rota('message/sendMedia') } },
 		},
 		{
-			name: 'Enviar Template',
+			name: 'Send Template',
 			value: 'sendTemplate',
-			action: 'Enviar template aprovado',
-			description: 'Envia um template aprovado pela Meta, inclusive fora da janela de 24 horas',
+			action: 'Send an approved template',
+			description: 'Send a Meta-approved template, also outside the 24-hour window',
 			routing: { request: { method: 'POST', url: rota('message/sendTemplate') } },
 		},
 		{
-			name: 'Enviar Texto',
+			name: 'Send Text',
 			value: 'sendText',
-			action: 'Enviar mensagem de texto',
-			description: 'Envia uma mensagem de texto',
+			action: 'Send a text message',
+			description: 'Send a text message',
 			routing: { request: { method: 'POST', url: rota('message/sendText') } },
 		},
 	],
@@ -79,7 +77,7 @@ const operacoesDeMensagem: INodeProperties = {
 };
 
 const camposDeMensagem: INodeProperties[] = [
-	numero('message', ['sendText', 'sendMedia', 'sendTemplate', 'sendButtons'], 'Número do destinatário, com DDI e DDD'),
+	numero('message', ['sendText', 'sendMedia', 'sendTemplate', 'sendButtons'], 'Recipient phone number with country and area code'),
 	{
 		displayName: 'Text',
 		name: 'text',
@@ -87,7 +85,7 @@ const camposDeMensagem: INodeProperties[] = [
 		typeOptions: { rows: 4 },
 		required: true,
 		default: '',
-		description: 'Texto da mensagem',
+		description: 'Message text',
 		displayOptions: mostrar('message', ['sendText']),
 		routing: { send: { type: 'body', property: 'text' } },
 	},
@@ -104,7 +102,7 @@ const camposDeMensagem: INodeProperties[] = [
 				name: 'agent_id',
 				type: 'string',
 				default: '',
-				description: 'Agente de IA que responde. Precisa ser um agente ativo desta conexão.',
+				description: 'AI agent that answers the reply. Must be an active agent of this connection.',
 				routing: { send: { type: 'body', property: 'agent_id' } },
 			},
 			{
@@ -113,7 +111,7 @@ const camposDeMensagem: INodeProperties[] = [
 				type: 'number',
 				typeOptions: { minValue: 0, maxValue: 10000 },
 				default: 0,
-				description: 'Espera antes de enviar, em milissegundos (até 10000)',
+				description: 'Wait before sending, in milliseconds (up to 10000)',
 				routing: { send: { type: 'body', property: 'delay' } },
 			},
 			{
@@ -121,11 +119,11 @@ const camposDeMensagem: INodeProperties[] = [
 				name: 'reply_mode',
 				type: 'options',
 				options: [
-					{ name: 'Agente De IA', value: 'agent' },
-					{ name: 'Equipe', value: 'team' },
+					{ name: 'AI Agent', value: 'agent' },
+					{ name: 'Team', value: 'team' },
 				],
 				default: 'agent',
-				description: 'Quem atende a resposta do cliente',
+				description: 'Who handles the customer reply',
 				routing: { send: { type: 'body', property: 'reply_mode' } },
 			},
 		],
@@ -136,10 +134,10 @@ const camposDeMensagem: INodeProperties[] = [
 		type: 'options',
 		required: true,
 		options: [
-			{ name: 'Áudio', value: 'audio' },
-			{ name: 'Documento', value: 'document' },
-			{ name: 'Imagem', value: 'image' },
-			{ name: 'Vídeo', value: 'video' },
+			{ name: 'Audio', value: 'audio' },
+			{ name: 'Document', value: 'document' },
+			{ name: 'Image', value: 'image' },
+			{ name: 'Video', value: 'video' },
 		],
 		default: 'image',
 		displayOptions: mostrar('message', ['sendMedia']),
@@ -151,8 +149,8 @@ const camposDeMensagem: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		placeholder: 'https://exemplo.com.br/arquivo.jpg',
-		description: 'Endereço público da mídia',
+		placeholder: 'https://example.com/file.jpg',
+		description: 'Public URL of the media',
 		displayOptions: mostrar('message', ['sendMedia']),
 		routing: { send: { type: 'body', property: 'media' } },
 	},
@@ -169,7 +167,7 @@ const camposDeMensagem: INodeProperties[] = [
 				name: 'caption',
 				type: 'string',
 				default: '',
-				description: 'Legenda da mídia',
+				description: 'Media caption',
 				routing: { send: { type: 'body', property: 'caption' } },
 			},
 			{
@@ -177,7 +175,7 @@ const camposDeMensagem: INodeProperties[] = [
 				name: 'fileName',
 				type: 'string',
 				default: '',
-				description: 'Nome do arquivo, para documentos',
+				description: 'File name, for documents',
 				routing: { send: { type: 'body', property: 'fileName' } },
 			},
 			{
@@ -197,7 +195,7 @@ const camposDeMensagem: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: 'hello_world',
-		description: 'Nome do template aprovado',
+		description: 'Name of the approved template',
 		displayOptions: mostrar('message', ['sendTemplate']),
 		routing: { send: { type: 'body', property: 'name' } },
 	},
@@ -206,7 +204,7 @@ const camposDeMensagem: INodeProperties[] = [
 		name: 'language',
 		type: 'string',
 		default: 'pt_BR',
-		description: 'Código do idioma do template',
+		description: 'Template language code',
 		displayOptions: mostrar('message', ['sendTemplate']),
 		routing: { send: { type: 'body', property: 'language' } },
 	},
@@ -215,7 +213,7 @@ const camposDeMensagem: INodeProperties[] = [
 		name: 'components',
 		type: 'json',
 		default: '[]',
-		description: 'Componentes do template com as variáveis, no formato da Meta',
+		description: 'Template components with the variables, in Meta format',
 		displayOptions: mostrar('message', ['sendTemplate']),
 		routing: {
 			send: {
@@ -232,7 +230,7 @@ const camposDeMensagem: INodeProperties[] = [
 		typeOptions: { rows: 3 },
 		required: true,
 		default: '',
-		description: 'Texto do corpo da mensagem',
+		description: 'Message body text',
 		displayOptions: mostrar('message', ['sendButtons']),
 		routing: { send: { type: 'body', property: 'text' } },
 	},
@@ -244,15 +242,15 @@ const camposDeMensagem: INodeProperties[] = [
 		required: true,
 		default: {},
 		placeholder: 'Add Button',
-		description: 'Até 3 botões',
+		description: 'Up to 3 buttons',
 		displayOptions: mostrar('message', ['sendButtons']),
 		options: [
 			{
 				displayName: 'Button',
 				name: 'button',
 				values: [
-					{ displayName: 'ID', name: 'id', type: 'string', default: '', description: 'Identificador devolvido quando o cliente clica' },
-					{ displayName: 'Title', name: 'title', type: 'string', default: '', description: 'Texto do botão (até 20 caracteres)' },
+					{ displayName: 'ID', name: 'id', type: 'string', default: '', description: 'ID returned when the customer taps the button' },
+					{ displayName: 'Title', name: 'title', type: 'string', default: '', description: 'Button text (up to 20 characters)' },
 				],
 			},
 		],
@@ -280,7 +278,7 @@ const camposDeMensagem: INodeProperties[] = [
 				name: 'title',
 				type: 'string',
 				default: '',
-				description: 'Cabeçalho da mensagem',
+				description: 'Message header',
 				routing: { send: { type: 'body', property: 'title' } },
 			},
 		],
@@ -295,15 +293,15 @@ const operacoesDeConversa: INodeProperties = {
 	displayOptions: { show: { resource: ['chat'] } },
 	options: [
 		{
-			name: 'Ligar Ou Desligar O Agente',
+			name: 'Toggle AI Agent',
 			value: 'toggleBot',
-			action: 'Ligar ou desligar o agente na conversa',
+			action: 'Turn the AI agent on or off in a chat',
 			routing: { request: { method: 'POST', url: rota('chat/toggleBot') } },
 		},
 		{
-			name: 'Marcar Como Lida',
+			name: 'Mark as Read',
 			value: 'markAsRead',
-			action: 'Marcar mensagem como lida',
+			action: 'Mark a message as read',
 			routing: { request: { method: 'POST', url: rota('chat/markMessageAsRead') } },
 		},
 	],
@@ -311,7 +309,7 @@ const operacoesDeConversa: INodeProperties = {
 };
 
 const camposDeConversa: INodeProperties[] = [
-	numero('chat', ['toggleBot'], 'Número do contato'),
+	numero('chat', ['toggleBot'], 'Contact phone number'),
 	{
 		displayName: 'Agent Active',
 		name: 'bot_active',
@@ -328,7 +326,7 @@ const camposDeConversa: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: 'wamid.HBgM...',
-		description: 'ID da mensagem recebida (vem no gatilho em data.message_id)',
+		description: 'ID of the received message (data.message_id in the trigger output)',
 		displayOptions: mostrar('chat', ['markAsRead']),
 		routing: { send: { type: 'body', property: 'readMessages', value: '={{ [{ id: $value }] }}' } },
 	},
@@ -342,18 +340,17 @@ const operacoesDeContato: INodeProperties = {
 	displayOptions: { show: { resource: ['contact'] } },
 	options: [
 		{
-			name: 'Normalizar Número',
+			name: 'Normalize Number',
 			value: 'normalize',
-			// eslint-disable-next-line n8n-nodes-base/node-param-operation-option-action-miscased -- a regra apaga letra acentuada
-			action: 'Normalizar número para o formato do WhatsApp',
-			description: 'Devolve o número no formato que o WhatsApp usa (JID)',
+			action: 'Normalize a phone number',
+			description: 'Return the number in the format WhatsApp uses (JID)',
 			routing: { request: { method: 'POST', url: rota('chat/checkIsWhatsApp') } },
 		},
 	],
 	default: 'normalize',
 };
 
-const camposDeContato: INodeProperties[] = [numero('contact', ['normalize'], 'Número a normalizar')];
+const camposDeContato: INodeProperties[] = [numero('contact', ['normalize'], 'Phone number to normalize')];
 
 const operacoesDeFormulario: INodeProperties = {
 	displayName: 'Operation',
@@ -363,11 +360,10 @@ const operacoesDeFormulario: INodeProperties = {
 	displayOptions: { show: { resource: ['form'] } },
 	options: [
 		{
-			name: 'Enviar',
+			name: 'Send',
 			value: 'send',
-			// eslint-disable-next-line n8n-nodes-base/node-param-operation-option-action-miscased -- a regra apaga letra acentuada
-			action: 'Enviar formulário na conversa',
-			description: 'Envia um formulário publicado para a conversa com o número',
+			action: 'Send a form in a chat',
+			description: 'Send a published WhatsApp form to the chat with this number',
 			routing: { request: { method: 'POST', url: rota('forms/send') } },
 		},
 	],
@@ -375,23 +371,23 @@ const operacoesDeFormulario: INodeProperties = {
 };
 
 const camposDeFormulario: INodeProperties[] = [
-	numero('form', ['send'], 'Número do contato. Precisa ter conversa nesta conexão.'),
+	numero('form', ['send'], 'Contact phone number. The contact must have a chat on this connection.'),
 	{
 		displayName: 'Form ID',
-		name: 'formulario_id',
+		name: 'formId',
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'ID do formulário publicado no ZAPZ',
+		description: 'ID of the form published in ZAPZ',
 		displayOptions: mostrar('form', ['send']),
 		routing: { send: { type: 'body', property: 'formulario_id' } },
 	},
 	{
 		displayName: 'Message',
-		name: 'mensagem',
+		name: 'formMessage',
 		type: 'string',
 		default: '',
-		description: 'Texto que acompanha o formulário (até 1024 caracteres)',
+		description: 'Text sent with the form (up to 1024 characters)',
 		displayOptions: mostrar('form', ['send']),
 		routing: { send: { type: 'body', property: 'mensagem' } },
 	},
@@ -405,15 +401,15 @@ const operacoesDeEtiqueta: INodeProperties = {
 	displayOptions: { show: { resource: ['label'] } },
 	options: [
 		{
-			name: 'Atualizar',
+			name: 'Update',
 			value: 'update',
-			action: 'Adicionar ou remover etiquetas de um contato',
+			action: 'Add or remove labels on a contact',
 			routing: { request: { method: 'POST', url: rota('label/updateLabels') } },
 		},
 		{
-			name: 'Listar',
+			name: 'Get Many',
 			value: 'list',
-			action: 'Listar etiquetas e contatos',
+			action: 'Get many labels',
 			routing: { request: { method: 'GET', url: rota('label/getLabels') } },
 		},
 	],
@@ -421,15 +417,15 @@ const operacoesDeEtiqueta: INodeProperties = {
 };
 
 const camposDeEtiqueta: INodeProperties[] = [
-	numero('label', ['update'], 'Número do contato'),
+	numero('label', ['update'], 'Contact phone number'),
 	{
 		displayName: 'Labels',
 		name: 'labels',
 		type: 'string',
 		required: true,
 		default: '',
-		placeholder: 'VIP, Suporte',
-		description: 'Etiquetas separadas por vírgula',
+		placeholder: 'VIP, Support',
+		description: 'Comma-separated labels',
 		displayOptions: mostrar('label', ['update']),
 		routing: {
 			send: {
@@ -444,8 +440,8 @@ const camposDeEtiqueta: INodeProperties[] = [
 		name: 'action',
 		type: 'options',
 		options: [
-			{ name: 'Adicionar', value: 'add' },
-			{ name: 'Remover', value: 'remove' },
+			{ name: 'Add', value: 'add' },
+			{ name: 'Remove', value: 'remove' },
 		],
 		default: 'add',
 		displayOptions: mostrar('label', ['update']),
@@ -461,7 +457,7 @@ export class Zapz implements INodeType {
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Envia mensagens e cuida das conversas do WhatsApp pela API oficial, com o ZAPZ',
+		description: 'Send WhatsApp messages and manage chats through the official WhatsApp Business API with ZAPZ',
 		defaults: { name: 'ZAPZ' },
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],

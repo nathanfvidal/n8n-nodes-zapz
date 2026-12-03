@@ -1,12 +1,12 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 
-/** Diferença máxima, em segundos, entre a hora do aviso e a hora de quem recebe. */
+/** Maximum difference, in seconds, between the event timestamp and the receiver clock. */
 export const TOLERANCIA_SEGUNDOS = 300;
 
 /**
- * Confere o cabeçalho X-Zapz-Signature de um aviso do ZAPZ: HMAC SHA-256, com o token whs_ do webhook,
- * do texto `Webhook-Id.Webhook-Timestamp.corpo`, com o prefixo `sha256=`. Comparação em tempo constante e
- * recusa quando a hora do aviso está a mais de 5 minutos da hora de quem recebe (aviso antigo repetido).
+ * Checks the X-Zapz-Signature header of a ZAPZ event: HMAC SHA-256 with the webhook whs_ token over
+ * `Webhook-Id.Webhook-Timestamp.body`, prefixed with `sha256=`. Constant-time comparison, and rejects events
+ * whose timestamp is more than 5 minutes away from the receiver clock (replayed old event).
  */
 export function assinaturaValida(
 	segredo: string,

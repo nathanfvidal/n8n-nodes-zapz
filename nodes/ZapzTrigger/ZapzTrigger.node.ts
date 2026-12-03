@@ -42,8 +42,8 @@ export class ZapzTrigger implements INodeType {
 		icon: { light: 'file:../../icons/zapz.svg', dark: 'file:../../icons/zapz.svg' },
 		group: ['trigger'],
 		version: 1,
-		subtitle: '={{$parameter["events"].length ? $parameter["events"].join(", ") : "Todos os eventos"}}',
-		description: 'Dispara quando chega mensagem ou acontece um evento na conexão do ZAPZ',
+		subtitle: '={{$parameter["events"].length ? $parameter["events"].join(", ") : "All events"}}',
+		description: 'Starts the workflow when a message arrives or an event happens on a ZAPZ connection',
 		defaults: { name: 'ZAPZ Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
@@ -64,7 +64,7 @@ export class ZapzTrigger implements INodeType {
 				options: EVENTOS,
 				default: ['message_received'],
 				description:
-					'Eventos que disparam o workflow. Sem nenhum marcado, recebe todos, menos Macro Executada.',
+					'Events that start the workflow. With none selected, it receives all of them except Macro Run.',
 			},
 		],
 	};
@@ -103,7 +103,7 @@ export class ZapzTrigger implements INodeType {
 					try {
 						await chamarApi(this, 'POST', 'webhook/delete', { id: dados.webhookId });
 					} catch (erro) {
-						this.logger.warn(`ZAPZ: não consegui apagar o webhook ${dados.webhookId}: ${String(erro)}`);
+						this.logger.warn(`ZAPZ: could not delete webhook ${dados.webhookId}: ${String(erro)}`);
 						return false;
 					}
 				}
@@ -129,7 +129,7 @@ export class ZapzTrigger implements INodeType {
 		);
 		if (!valido) {
 			const res = this.getResponseObject();
-			res.status(401).json({ error: 'Assinatura inválida' });
+			res.status(401).json({ error: 'Invalid signature' });
 			return { noWebhookResponse: true };
 		}
 		return { workflowData: [this.helpers.returnJsonArray(this.getBodyData())] };

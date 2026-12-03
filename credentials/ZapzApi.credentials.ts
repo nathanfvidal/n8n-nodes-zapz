@@ -12,7 +12,7 @@ export class ZapzApi implements ICredentialType {
 
 	icon = { light: 'file:../icons/zapz.svg', dark: 'file:../icons/zapz.svg' } as const;
 
-	documentationUrl = 'https://github.com/nathanfvidal/n8n-nodes-zapz?tab=readme-ov-file#credencial';
+	documentationUrl = 'https://github.com/nathanfvidal/n8n-nodes-zapz?tab=readme-ov-file#credentials';
 
 	properties: INodeProperties[] = [
 		{
@@ -23,7 +23,7 @@ export class ZapzApi implements ICredentialType {
 			required: true,
 			default: '',
 			description:
-				'Chave zap_live_ criada no ZAPZ em Configurações, aba API. Cada chave é de uma conexão (número).',
+				'zap_live_ key created in ZAPZ under Settings, API tab. Each key belongs to one connection (phone number).',
 		},
 		{
 			displayName: 'Instance Name',
@@ -31,7 +31,7 @@ export class ZapzApi implements ICredentialType {
 			type: 'string',
 			required: true,
 			default: '',
-			description: 'Nome da conexão da chave, como aparece no ZAPZ (o {instance} das rotas da API v2)',
+			description: 'Name of the key connection as shown in ZAPZ (the {instance} in API v2 routes)',
 		},
 	];
 

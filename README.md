@@ -1,70 +1,74 @@
-# ZAPZ para n8n
+# ZAPZ for n8n
 
-Nodes do [ZAPZ](https://usezapz.com) para o n8n. O ZAPZ é uma plataforma de atendimento no WhatsApp pela API
-oficial da Meta. Com estes nodes, um workflow do n8n recebe as mensagens e os eventos de um número conectado ao ZAPZ
-e responde por ele.
+n8n nodes for [ZAPZ](https://usezapz.com), a WhatsApp customer service platform built on the official WhatsApp
+Business API from Meta. With these nodes, an n8n workflow receives the messages and events of a phone number connected
+to ZAPZ and replies through it.
 
-- **ZAPZ Trigger**: dispara o workflow quando chega mensagem ou acontece um evento na conexão.
-- **ZAPZ**: envia texto, mídia, template e botões, liga ou desliga o agente de IA na conversa, marca como lida,
-  normaliza número, envia formulário e cuida das etiquetas.
+- **ZAPZ Trigger**: starts the workflow when a message arrives or an event happens on the connection.
+- **ZAPZ**: sends text, media, templates and buttons, turns the AI agent on or off in a chat, marks messages as read,
+  normalizes phone numbers, sends WhatsApp forms and manages contact labels.
 
-## Instalação
+## Installation
 
-No n8n, abra **Settings > Community Nodes > Install** e digite `@usezapz/n8n-nodes-zapz`.
-Guia oficial: [Install community nodes](https://docs.n8n.io/integrations/community-nodes/installation/).
+In n8n, open **Settings > Community Nodes > Install** and enter `@usezapz/n8n-nodes-zapz`.
+Official guide: [Install community nodes](https://docs.n8n.io/integrations/community-nodes/installation/).
 
-## Credencial
+## Credentials
 
-1. No ZAPZ, abra **Configurações**, aba **API**, e crie uma chave para a conexão (o número) que o n8n vai usar.
-   A chave começa com `zap_live_` e é de uma conexão só.
-2. No n8n, crie a credencial **ZAPZ API** com a chave e o nome da conexão (o mesmo que aparece no ZAPZ).
-3. Clique em **Test**: o n8n confere a chave no status da conexão.
+1. In ZAPZ, open **Settings**, **API** tab, and create a key for the connection (phone number) n8n will use.
+   The key starts with `zap_live_` and belongs to a single connection.
+2. In n8n, create a **ZAPZ API** credential with the key (**API Key**) and the connection name as shown in ZAPZ
+   (**Instance Name**).
+3. Click **Test**: n8n checks the key against the connection status.
 
 ## ZAPZ Trigger
 
-Escolha os eventos e ative o workflow. Ao ativar, o node cadastra sozinho um webhook de saída na conexão, com o nome
-`n8n: <nome do workflow>`; ao desativar, apaga. Na tela **Webhooks** do ZAPZ ele aparece com o selo
-"Criado pela API".
+Choose the events and activate the workflow. On activation, the node registers an outgoing webhook on the connection,
+named `n8n: <workflow name>`; on deactivation, it deletes it. In the ZAPZ **Webhooks** screen it shows the
+"Criado pela API" badge.
 
-| Evento | Quando |
+| Event | When |
 | --- | --- |
-| Mensagem Recebida | Chega uma mensagem de texto, mídia ou reação |
-| Status Da Mensagem | O status muda (enviado, entregue, lido, falhou) |
-| Status Do Template | Um template é aprovado, rejeitado ou atualizado |
-| Atualização Da Conta | Muda algo na conta do WhatsApp Business |
-| Qualidade Do Número | Muda a qualidade do número |
-| Transbordo Do Agente De IA | O agente de IA passa a conversa para a equipe |
-| Nova Conversa | Uma conversa nova começa |
-| Macro Executada | Alguém da equipe roda uma macro com a ação de evento de webhook |
+| Message Received | A text, media or reaction message arrives |
+| Message Status | A message status changes (sent, delivered, read, failed) |
+| Template Status | A template is approved, rejected or updated |
+| Account Update | Something changes in the WhatsApp Business account |
+| Phone Number Quality | The phone number quality rating changes |
+| AI Agent Handoff | The AI agent hands the chat over to the team |
+| New Conversation | A new conversation starts |
+| Macro Run | A team member runs a macro with the webhook event action |
 
-Sem nenhum evento marcado, o workflow recebe todos, menos Macro Executada.
+With no event selected, the workflow receives all of them except Macro Run.
 
-Cada aviso chega assinado (`X-Zapz-Signature`, HMAC SHA-256 de `Webhook-Id.Webhook-Timestamp.corpo`). O node
-confere a assinatura e a hora (até 5 minutos de diferença) e responde 401 a qualquer aviso que não veio do ZAPZ, sem
-disparar o workflow.
+Every event is signed (`X-Zapz-Signature`, HMAC SHA-256 of `Webhook-Id.Webhook-Timestamp.body`). The node checks the
+signature and the timestamp (up to 5 minutes of drift) and answers 401 to anything that did not come from ZAPZ, without
+starting the workflow.
 
-## ZAPZ (ações)
+The sender number is in `data.from` and the text in `data.message`.
 
-| Recurso | Operação | Rota da API v2 |
+## ZAPZ (actions)
+
+| Resource | Operation | API v2 route |
 | --- | --- | --- |
-| Mensagem | Enviar Texto | `message/sendText` |
-| Mensagem | Enviar Mídia | `message/sendMedia` |
-| Mensagem | Enviar Template | `message/sendTemplate` |
-| Mensagem | Enviar Botões | `message/sendButtons` |
-| Conversa | Ligar Ou Desligar O Agente | `chat/toggleBot` |
-| Conversa | Marcar Como Lida | `chat/markMessageAsRead` |
-| Contato | Normalizar Número | `chat/checkIsWhatsApp` |
-| Formulário | Enviar | `forms/send` |
-| Etiqueta | Atualizar | `label/updateLabels` |
-| Etiqueta | Listar | `label/getLabels` |
+| Message | Send Text | `message/sendText` |
+| Message | Send Media | `message/sendMedia` |
+| Message | Send Template | `message/sendTemplate` |
+| Message | Send Buttons | `message/sendButtons` |
+| Chat | Toggle AI Agent | `chat/toggleBot` |
+| Chat | Mark as Read | `chat/markMessageAsRead` |
+| Contact | Normalize Number | `chat/checkIsWhatsApp` |
+| Form | Send | `forms/send` |
+| Label | Update | `label/updateLabels` |
+| Label | Get Many | `label/getLabels` |
 
-A referência completa da API está em [usezapz.com/docs](https://usezapz.com/docs). O node também pode ser usado
-como ferramenta de um agente de IA do n8n.
+The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
+n8n AI agent.
 
-## Compatibilidade
+## Compatibility
 
-Testado no n8n 3.4.3 (03/12/2026), com mensagem real de WhatsApp indo e voltando pelo gatilho e pelo Enviar Texto. Funciona na conexão pela API oficial da Meta.
+Tested on n8n 3.4.3 (2026-12-03), with a real WhatsApp message going through the trigger and answered by Send Text.
+Works on connections that use the official WhatsApp Business API from Meta.
 
-## Licença
+## License
 
 [MIT](LICENSE)

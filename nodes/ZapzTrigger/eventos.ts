@@ -1,13 +1,13 @@
 import type { INodePropertyOptions } from 'n8n-workflow';
 
-/** Os eventos do webhook de saída do ZAPZ (EVENT_UI_MAP do servidor), com o nome que a tela Webhooks mostra. */
+/** ZAPZ outgoing webhook events (the server's EVENT_UI_MAP). */
 export const EVENTOS: INodePropertyOptions[] = [
-	{ name: 'Atualização Da Conta', value: 'account_update', description: 'Mudanças na conta do WhatsApp Business' },
-	{ name: 'Macro Executada', value: 'macro_executada', description: 'Quando alguém da equipe roda uma macro com a ação de evento de webhook' },
-	{ name: 'Mensagem Recebida', value: 'message_received', description: 'Quando uma mensagem de texto, mídia ou reação chega' },
-	{ name: 'Nova Conversa', value: 'conversation_created', description: 'Quando uma nova conversa é iniciada' },
-	{ name: 'Qualidade Do Número', value: 'phone_number_quality', description: 'Mudanças na qualidade do número de telefone' },
-	{ name: 'Status Da Mensagem', value: 'message_status', description: 'Quando o status muda (enviado, entregue, lido, falhou)' },
-	{ name: 'Status Do Template', value: 'message_template_status', description: 'Quando um template é aprovado, rejeitado ou atualizado' },
-	{ name: 'Transbordo Do Agente De IA', value: 'bot_handoff', description: 'Quando o Agente de IA passa a conversa para a equipe' },
+	{ name: 'Account Update', value: 'account_update', description: 'Changes to the WhatsApp Business account' },
+	{ name: 'AI Agent Handoff', value: 'bot_handoff', description: 'The AI agent hands the chat over to the team' },
+	{ name: 'Macro Run', value: 'macro_executada', description: 'A team member runs a macro with the webhook event action' },
+	{ name: 'Message Received', value: 'message_received', description: 'A text, media or reaction message arrives' },
+	{ name: 'Message Status', value: 'message_status', description: 'A message status changes (sent, delivered, read, failed)' },
+	{ name: 'New Conversation', value: 'conversation_created', description: 'A new conversation starts' },
+	{ name: 'Phone Number Quality', value: 'phone_number_quality', description: 'The phone number quality rating changes' },
+	{ name: 'Template Status', value: 'message_template_status', description: 'A template is approved, rejected or updated' },
 ];
