@@ -1,5 +1,13 @@
-import type { INodeProperties, INodeType, INodeTypeDescription } from 'n8n-workflow';
-import { NodeConnectionTypes } from 'n8n-workflow';
+import type {
+	IExecuteSingleFunctions,
+	IN8nHttpFullResponse,
+	INodeExecutionData,
+	INodeProperties,
+	INodeType,
+	INodeTypeDescription,
+	JsonObject,
+} from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes } from 'n8n-workflow';
 
 // Routes and fields from the ZAPZ API v2 reference (usezapz.com/docs, Endpoints). The path is
 // {base}/{controller}/{action}/{instance}; the instance comes from the credential, since each key belongs to one connection.
@@ -33,6 +41,7 @@ const recursos: INodeProperties = {
 		{ name: 'Form', value: 'form' },
 		{ name: 'Label', value: 'label' },
 		{ name: 'Message', value: 'message' },
+		{ name: 'Template', value: 'template' },
 	],
 	default: 'message',
 };
@@ -45,6 +54,34 @@ const operacoesDeMensagem: INodeProperties = {
 	displayOptions: { show: { resource: ['message'] } },
 	options: [
 		{
+			name: 'Delete',
+			value: 'delete',
+			action: 'Delete a message for everyone',
+			description: 'Delete a sent message for everyone. Only on QR Code connections: the official API does not delete messages.',
+			routing: { request: { method: 'DELETE', url: rota('chat/deleteMessage') } },
+		},
+		{
+			name: 'Get Many',
+			value: 'getAll',
+			action: 'Get many messages from a chat',
+			description: 'Get the messages of a chat, newest first',
+			routing: { request: { method: 'POST', url: rota('chat/findMessages') } },
+		},
+		{
+			name: 'Get Media',
+			value: 'getMedia',
+			action: 'Download the media of a message',
+			description: 'Download the media of a received message as base64',
+			routing: { request: { method: 'POST', url: rota('chat/getBase64FromMediaMessage') } },
+		},
+		{
+			name: 'React',
+			value: 'react',
+			action: 'React to a message',
+			description: 'React to a message with an emoji. An empty emoji removes the reaction.',
+			routing: { request: { method: 'POST', url: rota('message/sendReaction') } },
+		},
+		{
 			name: 'Send Buttons',
 			value: 'sendButtons',
 			action: 'Send a message with buttons',
@@ -52,11 +89,46 @@ const operacoesDeMensagem: INodeProperties = {
 			routing: { request: { method: 'POST', url: rota('message/sendButtons') } },
 		},
 		{
+			name: 'Send Contact',
+			value: 'sendContact',
+			action: 'Send a contact card',
+			description: 'Send a contact card with name and phone number',
+			routing: { request: { method: 'POST', url: rota('message/sendContact') } },
+		},
+		{
+			name: 'Send Link Button',
+			value: 'sendCtaUrl',
+			action: 'Send a message with a link button',
+			description: 'Send an interactive message with a button that opens a URL',
+			routing: { request: { method: 'POST', url: rota('message/sendCTAUrl') } },
+		},
+		{
+			name: 'Send List',
+			value: 'sendList',
+			action: 'Send a list message',
+			description: 'Send an interactive list with up to 10 options',
+			routing: { request: { method: 'POST', url: rota('message/sendList') } },
+		},
+		{
+			name: 'Send Location',
+			value: 'sendLocation',
+			action: 'Send a location',
+			description: 'Send a location pin',
+			routing: { request: { method: 'POST', url: rota('message/sendLocation') } },
+		},
+		{
 			name: 'Send Media',
 			value: 'sendMedia',
 			action: 'Send media from a URL',
 			description: 'Send media from a public URL',
 			routing: { request: { method: 'POST', url: rota('message/sendMedia') } },
+		},
+		{
+			name: 'Send Poll',
+			value: 'sendPoll',
+			action: 'Send a poll',
+			description: 'Send a question with 2 to 10 options: up to 3 short options become buttons, more become a list',
+			routing: { request: { method: 'POST', url: rota('message/sendPoll') } },
 		},
 		{
 			name: 'Send Template',
@@ -77,7 +149,12 @@ const operacoesDeMensagem: INodeProperties = {
 };
 
 const camposDeMensagem: INodeProperties[] = [
-	numero('message', ['sendText', 'sendMedia', 'sendTemplate', 'sendButtons'], 'Recipient phone number with country and area code'),
+	numero(
+		'message',
+		['sendText', 'sendMedia', 'sendTemplate', 'sendButtons', 'sendList', 'sendPoll', 'sendLocation', 'sendContact', 'sendCtaUrl'],
+		'Recipient phone number with country and area code',
+	),
+	numero('message', ['react', 'delete', 'getAll'], 'Phone number of the chat'),
 	{
 		displayName: 'Text',
 		name: 'text',
@@ -283,6 +360,321 @@ const camposDeMensagem: INodeProperties[] = [
 			},
 		],
 	},
+
+	// Message ID of a message in the chat (data.message_id in the trigger output, or key.id from Get Many).
+	{
+		displayName: 'Message ID',
+		name: 'messageId',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'wamid.HBgM...',
+		description: 'ID of the message (data.message_id in the trigger output)',
+		displayOptions: mostrar('message', ['react']),
+		routing: { send: { type: 'body', property: 'key.id' } },
+	},
+	{
+		displayName: 'Emoji',
+		name: 'reaction',
+		type: 'string',
+		default: '',
+		placeholder: '👍',
+		description: 'Reaction emoji. Empty removes the reaction.',
+		displayOptions: mostrar('message', ['react']),
+		routing: { send: { type: 'body', property: 'reaction' } },
+	},
+	{
+		displayName: 'Message ID',
+		name: 'messageId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'ID of the message to delete, as returned by Get Many or by the send operation',
+		displayOptions: mostrar('message', ['delete']),
+		routing: { send: { type: 'body', property: 'messageId' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'deleteFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['delete']),
+		options: [
+			{
+				displayName: 'From Me',
+				name: 'fromMe',
+				type: 'boolean',
+				default: true,
+				description: 'Whether the message was sent by this connection. Messages from others can only be deleted in groups where you are an admin.',
+				routing: { send: { type: 'body', property: 'fromMe' } },
+			},
+			{
+				displayName: 'Participant',
+				name: 'participant',
+				type: 'string',
+				default: '',
+				description: 'In a group, the JID of who sent the message',
+				routing: { send: { type: 'body', property: 'participant' } },
+			},
+		],
+	},
+	{
+		displayName: 'Limit',
+		name: 'limit',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: 500 },
+		default: 50,
+		description: 'Max number of results to return',
+		displayOptions: mostrar('message', ['getAll']),
+		routing: { send: { type: 'body', property: 'limit' } },
+	},
+	{
+		displayName: 'Offset',
+		name: 'offset',
+		type: 'number',
+		typeOptions: { minValue: 0 },
+		default: 0,
+		description: 'How many messages to skip, from newest to oldest',
+		displayOptions: mostrar('message', ['getAll']),
+		routing: { send: { type: 'body', property: 'offset' } },
+	},
+	{
+		displayName: 'Message ID',
+		name: 'messageId',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'wamid.HBgM...',
+		description: 'ID of the received message with media (data.message_id in the trigger output)',
+		displayOptions: mostrar('message', ['getMedia']),
+		routing: { send: { type: 'body', property: 'message.key.id' } },
+	},
+	{
+		displayName: 'Text',
+		name: 'listText',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		required: true,
+		default: '',
+		description: 'Message body text',
+		displayOptions: mostrar('message', ['sendList']),
+		routing: { send: { type: 'body', property: 'text' } },
+	},
+	{
+		displayName: 'Options',
+		name: 'rows',
+		type: 'fixedCollection',
+		typeOptions: { multipleValues: true, maxAllowedFields: 10 },
+		required: true,
+		default: {},
+		placeholder: 'Add Option',
+		description: 'Up to 10 options',
+		displayOptions: mostrar('message', ['sendList']),
+		options: [
+			{
+				displayName: 'Option',
+				name: 'row',
+				values: [
+					{ displayName: 'ID', name: 'id', type: 'string', default: '', description: 'ID returned when the customer picks the option' },
+					{ displayName: 'Title', name: 'title', type: 'string', default: '', description: 'Option text (up to 24 characters)' },
+					{ displayName: 'Description', name: 'description', type: 'string', default: '', description: 'Text under the option (up to 72 characters)' },
+				],
+			},
+		],
+		routing: {
+			send: {
+				type: 'body',
+				property: 'sections',
+				value: '={{ [{ title: "Options", rows: ($value.row ?? []).map(r => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== ""))) }] }}',
+			},
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'listFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['sendList']),
+		options: [
+			{
+				displayName: 'Button Text',
+				name: 'buttonText',
+				type: 'string',
+				default: '',
+				placeholder: 'See options',
+				description: 'Text of the button that opens the list',
+				routing: { send: { type: 'body', property: 'buttonText' } },
+			},
+			{
+				displayName: 'Footer',
+				name: 'footer',
+				type: 'string',
+				default: '',
+				routing: { send: { type: 'body', property: 'footer' } },
+			},
+			{
+				displayName: 'Title',
+				name: 'title',
+				type: 'string',
+				default: '',
+				description: 'Message header',
+				routing: { send: { type: 'body', property: 'title' } },
+			},
+		],
+	},
+	{
+		displayName: 'Question',
+		name: 'pollQuestion',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: mostrar('message', ['sendPoll']),
+		routing: { send: { type: 'body', property: 'name' } },
+	},
+	{
+		displayName: 'Options',
+		name: 'pollOptions',
+		type: 'fixedCollection',
+		typeOptions: { multipleValues: true, maxAllowedFields: 10 },
+		required: true,
+		default: {},
+		placeholder: 'Add Option',
+		description: '2 to 10 options, without repeats. The reply comes with the ID poll_0, poll_1 and so on, in this order.',
+		displayOptions: mostrar('message', ['sendPoll']),
+		options: [
+			{
+				displayName: 'Option',
+				name: 'option',
+				values: [{ displayName: 'Text', name: 'value', type: 'string', default: '' }],
+			},
+		],
+		routing: {
+			send: { type: 'body', property: 'values', value: '={{ ($value.option ?? []).map(o => o.value) }}' },
+		},
+	},
+	{
+		displayName: 'Latitude',
+		name: 'latitude',
+		type: 'number',
+		typeOptions: { numberPrecision: 6 },
+		required: true,
+		default: 0,
+		displayOptions: mostrar('message', ['sendLocation']),
+		routing: { send: { type: 'body', property: 'latitude' } },
+	},
+	{
+		displayName: 'Longitude',
+		name: 'longitude',
+		type: 'number',
+		typeOptions: { numberPrecision: 6 },
+		required: true,
+		default: 0,
+		displayOptions: mostrar('message', ['sendLocation']),
+		routing: { send: { type: 'body', property: 'longitude' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'locationFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['sendLocation']),
+		options: [
+			{
+				displayName: 'Address',
+				name: 'address',
+				type: 'string',
+				default: '',
+				routing: { send: { type: 'body', property: 'address' } },
+			},
+			{
+				displayName: 'Name',
+				name: 'name',
+				type: 'string',
+				default: '',
+				description: 'Name of the place',
+				routing: { send: { type: 'body', property: 'name' } },
+			},
+		],
+	},
+	{
+		displayName: 'Contact Name',
+		name: 'contactName',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: mostrar('message', ['sendContact']),
+		routing: { send: { type: 'body', property: 'contact.fullName' } },
+	},
+	{
+		displayName: 'Contact Phone',
+		name: 'contactPhone',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: '5511888888888',
+		displayOptions: mostrar('message', ['sendContact']),
+		routing: { send: { type: 'body', property: 'contact.phoneNumber' } },
+	},
+	{
+		displayName: 'Text',
+		name: 'ctaText',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		required: true,
+		default: '',
+		description: 'Message body text',
+		displayOptions: mostrar('message', ['sendCtaUrl']),
+		routing: { send: { type: 'body', property: 'text' } },
+	},
+	{
+		displayName: 'URL',
+		name: 'url',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'https://example.com',
+		description: 'Page the button opens',
+		displayOptions: mostrar('message', ['sendCtaUrl']),
+		routing: { send: { type: 'body', property: 'url' } },
+	},
+	{
+		displayName: 'Button Text',
+		name: 'displayText',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'Open',
+		displayOptions: mostrar('message', ['sendCtaUrl']),
+		routing: { send: { type: 'body', property: 'displayText' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'ctaFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['sendCtaUrl']),
+		options: [
+			{
+				displayName: 'Footer',
+				name: 'footer',
+				type: 'string',
+				default: '',
+				routing: { send: { type: 'body', property: 'footer' } },
+			},
+			{
+				displayName: 'Title',
+				name: 'title',
+				type: 'string',
+				default: '',
+				description: 'Message header',
+				routing: { send: { type: 'body', property: 'title' } },
+			},
+		],
+	},
 ];
 
 const operacoesDeConversa: INodeProperties = {
@@ -292,6 +684,13 @@ const operacoesDeConversa: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['chat'] } },
 	options: [
+		{
+			name: 'Send Typing',
+			value: 'sendPresence',
+			action: 'Show typing in a chat',
+			description: 'Show "typing..." to the contact. The official API only shows typing, and only after a message from the contact.',
+			routing: { request: { method: 'POST', url: rota('chat/sendPresence') } },
+		},
 		{
 			name: 'Toggle AI Agent',
 			value: 'toggleBot',
@@ -309,7 +708,30 @@ const operacoesDeConversa: INodeProperties = {
 };
 
 const camposDeConversa: INodeProperties[] = [
-	numero('chat', ['toggleBot'], 'Contact phone number'),
+	numero('chat', ['toggleBot', 'sendPresence'], 'Contact phone number'),
+	{
+		displayName: 'Presence',
+		name: 'presence',
+		type: 'options',
+		options: [
+			{ name: 'Typing', value: 'composing' },
+			{ name: 'Recording Audio (QR Code Only)', value: 'recording' },
+			{ name: 'Paused (QR Code Only)', value: 'paused' },
+		],
+		default: 'composing',
+		displayOptions: mostrar('chat', ['sendPresence']),
+		routing: { send: { type: 'body', property: 'presence' } },
+	},
+	{
+		displayName: 'Duration (Ms)',
+		name: 'delay',
+		type: 'number',
+		typeOptions: { minValue: 0, maxValue: 25000 },
+		default: 3000,
+		description: 'How long to show it, in milliseconds (QR Code connections)',
+		displayOptions: mostrar('chat', ['sendPresence']),
+		routing: { send: { type: 'body', property: 'delay' } },
+	},
 	{
 		displayName: 'Agent Active',
 		name: 'bot_active',
@@ -360,6 +782,19 @@ const operacoesDeFormulario: INodeProperties = {
 	displayOptions: { show: { resource: ['form'] } },
 	options: [
 		{
+			name: 'Get Many',
+			value: 'list',
+			action: 'Get many forms',
+			description: 'List the forms published on this connection',
+			routing: { request: { method: 'GET', url: rota('forms/list') } },
+		},
+		{
+			name: 'Get Responses',
+			value: 'responses',
+			action: 'Get the responses of a form',
+			routing: { request: { method: 'POST', url: rota('forms/responses') } },
+		},
+		{
 			name: 'Send',
 			value: 'send',
 			action: 'Send a form in a chat',
@@ -378,8 +813,8 @@ const camposDeFormulario: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'ID of the form published in ZAPZ',
-		displayOptions: mostrar('form', ['send']),
+		description: 'ID of the form published in ZAPZ (Get Many lists them)',
+		displayOptions: mostrar('form', ['send', 'responses']),
 		routing: { send: { type: 'body', property: 'formulario_id' } },
 	},
 	{
@@ -392,6 +827,35 @@ const camposDeFormulario: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'mensagem' } },
 	},
 ];
+
+camposDeFormulario.push({
+	displayName: 'Limit',
+	name: 'limit',
+	type: 'number',
+	typeOptions: { minValue: 1, maxValue: 100 },
+	default: 50,
+	description: 'Max number of results to return',
+	displayOptions: mostrar('form', ['responses']),
+	routing: { send: { type: 'body', property: 'limit' } },
+});
+
+const operacoesDeModelo: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['template'] } },
+	options: [
+		{
+			name: 'Get Many',
+			value: 'list',
+			action: 'Get many templates',
+			description: 'List the message templates of the WhatsApp Business account, with their status',
+			routing: { request: { method: 'GET', url: rota('business/getTemplates') } },
+		},
+	],
+	default: 'list',
+};
 
 const operacoesDeEtiqueta: INodeProperties = {
 	displayName: 'Operation',
@@ -449,6 +913,42 @@ const camposDeEtiqueta: INodeProperties[] = [
 	},
 ];
 
+// The node receives error responses itself (ignoreHttpStatusErrors) so the ZAPZ API explanation reaches the person or
+// the AI agent using it. Without this, n8n replaced it with a generic text on 4xx (bug seen on n8n 3.4.3, 2026-12-04).
+async function erroDaApi(
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+	response: IN8nHttpFullResponse,
+): Promise<INodeExecutionData[]> {
+	if (response.statusCode < 400) {
+		// With a postReceive, n8n hands a list response as one item; split it as n8n does without one.
+		const lista = items.length === 1 && Array.isArray(items[0].json) ? (items[0].json as unknown as JsonObject[]) : null;
+		return lista ? lista.map((json) => ({ json })) : items;
+	}
+	const corpo = (items[0]?.json ?? {}) as JsonObject;
+	const explicacao = typeof corpo.error === 'string' && corpo.error ? corpo.error : `ZAPZ API returned HTTP ${response.statusCode}`;
+	const codigo = typeof corpo.code === 'string' ? ` (${corpo.code})` : '';
+	throw new NodeApiError(this.getNode(), corpo, {
+		message: explicacao + codigo,
+		httpCode: String(response.statusCode),
+	});
+}
+
+const comErroDaApi = (operacoes: INodeProperties): INodeProperties => ({
+	...operacoes,
+	options: (operacoes.options as Array<{ routing?: NonNullable<INodeProperties['routing']> }>).map((op) =>
+		op.routing
+			? {
+					...op,
+					routing: {
+						...op.routing,
+						output: { ...op.routing.output, postReceive: [erroDaApi, ...(op.routing.output?.postReceive ?? [])] },
+					},
+				}
+			: op,
+	) as INodeProperties['options'],
+});
+
 export class Zapz implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'ZAPZ',
@@ -466,19 +966,21 @@ export class Zapz implements INodeType {
 		requestDefaults: {
 			baseURL: 'https://usezapz.com/api/v2',
 			headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+			ignoreHttpStatusErrors: true,
 		},
 		properties: [
 			recursos,
-			operacoesDeMensagem,
+			comErroDaApi(operacoesDeMensagem),
 			...camposDeMensagem,
-			operacoesDeConversa,
+			comErroDaApi(operacoesDeConversa),
 			...camposDeConversa,
-			operacoesDeContato,
+			comErroDaApi(operacoesDeContato),
 			...camposDeContato,
-			operacoesDeFormulario,
+			comErroDaApi(operacoesDeFormulario),
 			...camposDeFormulario,
-			operacoesDeEtiqueta,
+			comErroDaApi(operacoesDeEtiqueta),
 			...camposDeEtiqueta,
+			comErroDaApi(operacoesDeModelo),
 		],
 	};
 }

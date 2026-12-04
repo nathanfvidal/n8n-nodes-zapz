@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- New Message operations: Send List, Send Poll, Send Location, Send Contact, Send Link Button, React, Get Many (chat
+  history), Get Media (download as base64) and Delete (QR Code connections only).
+- New Chat operation: Send Typing.
+- New Form operations: Get Many and Get Responses.
+- New Template resource with Get Many.
+- Errors now show the ZAPZ API explanation and code (for example `nao_suportado`) instead of n8n's generic
+  "Your request is invalid" text, also when the node runs as an AI agent tool.
+
 ## 0.3.0
 
 - Node interface, messages and README in English, as required for n8n verification.

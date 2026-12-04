@@ -5,8 +5,10 @@ Business API from Meta. With these nodes, an n8n workflow receives the messages 
 to ZAPZ and replies through it.
 
 - **ZAPZ Trigger**: starts the workflow when a message arrives or an event happens on the connection.
-- **ZAPZ**: sends text, media, templates and buttons, turns the AI agent on or off in a chat, marks messages as read,
-  normalizes phone numbers, sends WhatsApp forms and manages contact labels.
+- **ZAPZ**: sends text, media, templates, buttons, lists, polls, locations, contacts and link buttons, reacts to
+  messages, reads the chat history and downloads media, shows typing, turns the AI agent on or off in a chat, marks
+  messages as read, normalizes phone numbers, sends WhatsApp forms and reads their responses, lists templates and
+  manages contact labels.
 
 ## Installation
 
@@ -54,12 +56,29 @@ The sender number is in `data.from` and the text in `data.message`.
 | Message | Send Media | `message/sendMedia` |
 | Message | Send Template | `message/sendTemplate` |
 | Message | Send Buttons | `message/sendButtons` |
+| Message | Send List | `message/sendList` |
+| Message | Send Poll | `message/sendPoll` |
+| Message | Send Location | `message/sendLocation` |
+| Message | Send Contact | `message/sendContact` |
+| Message | Send Link Button | `message/sendCTAUrl` |
+| Message | React | `message/sendReaction` |
+| Message | Get Many | `chat/findMessages` |
+| Message | Get Media | `chat/getBase64FromMediaMessage` |
+| Message | Delete (QR Code connections only) | `chat/deleteMessage` |
+| Chat | Send Typing | `chat/sendPresence` |
 | Chat | Toggle AI Agent | `chat/toggleBot` |
 | Chat | Mark as Read | `chat/markMessageAsRead` |
 | Contact | Normalize Number | `chat/checkIsWhatsApp` |
 | Form | Send | `forms/send` |
+| Form | Get Many | `forms/list` |
+| Form | Get Responses | `forms/responses` |
 | Label | Update | `label/updateLabels` |
 | Label | Get Many | `label/getLabels` |
+| Template | Get Many | `business/getTemplates` |
+
+A poll with up to 3 short options arrives as reply buttons; with 4 to 10 options it arrives as a list. The customer's
+choice comes back in the trigger with the ID `poll_0`, `poll_1` and so on, in the order of the options. The official
+WhatsApp Business API does not delete sent messages, so Delete answers with an error on those connections.
 
 The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
 n8n AI agent.
@@ -67,6 +86,7 @@ n8n AI agent.
 ## Compatibility
 
 Tested on n8n 3.4.3 (2026-12-03), with a real WhatsApp message going through the trigger and answered by Send Text.
+Version 0.4.0 was tested on n8n 3.4.3 (2026-12-04), with every new operation run against a real phone.
 Works on connections that use the official WhatsApp Business API from Meta.
 
 ## License
