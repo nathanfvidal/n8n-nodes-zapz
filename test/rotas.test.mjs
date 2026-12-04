@@ -341,3 +341,72 @@ test('batch G collections and contact profile send the API fields', () => {
 	const situacoes = props.find((p) => p.name === 'gapStatus').options.map((o) => o.value).sort();
 	assert.deepEqual(situacoes, ['answered', 'ignored', 'open']);
 });
+
+// 0.10.0: the API v2 routes the node did not have (messages, chats, templates, business account, campaigns, groups and
+// connection). Method, route and body field names from the API v2 reference.
+const rotasDaVersao010 = [
+	['message', 'sendAudio', 'POST', 'message/sendAudio', { number: 'number', audio: 'audio' }],
+	['message', 'sendSticker', 'POST', 'message/sendSticker', { number: 'number', sticker: 'sticker' }],
+	['message', 'sendProduct', 'POST', 'message/sendProduct', { number: 'number', catalogId: 'catalogId', productRetailerId: 'productRetailerId' }],
+	['message', 'sendCatalog', 'POST', 'message/sendCatalog', { number: 'number' }],
+	['message', 'sendFlow', 'POST', 'message/sendFlow', { number: 'number', flowId: 'flowId' }],
+	['message', 'sendOtp', 'POST', 'message/sendOtp', { number: 'number', otpTemplate: 'template', code: 'code', otpLanguage: 'language' }],
+	['message', 'sendDrip', 'POST', 'message/sendDrip', { number: 'number', dripMessages: 'messages' }],
+	['message', 'edit', 'PUT', 'chat/updateMessage', { number: 'number', editMessageId: 'messageId', editText: 'text' }],
+	['chat', 'archive', 'POST', 'chat/archiveChat', { number: 'number', archive: 'archive' }],
+	['chat', 'getAll', 'POST', 'chat/findContacts', {}],
+	['chat', 'getProfilePicture', 'POST', 'chat/fetchProfilePictureUrl', { number: 'number' }],
+	['chat', 'update', 'POST', 'chat/updateConversation', { number: 'number' }],
+	['deal', 'getCustomFields', 'POST', 'crm/listCustomFields', {}],
+	['template', 'create', 'POST', 'business/createTemplate', { templateName: 'name', category: 'category', templateLanguage: 'language', templateComponents: 'components' }],
+	['template', 'delete', 'DELETE', 'business/deleteTemplate', { templateName: 'name' }],
+	['business', 'getAnalytics', 'GET', 'business/getAnalytics', {}],
+	['business', 'getPhoneNumbers', 'GET', 'business/getPhoneNumbers', {}],
+	['business', 'getProfile', 'GET', 'business/getBusinessProfile', {}],
+	['business', 'getUsage', 'GET', 'business/getUsage', {}],
+	['business', 'updateProfile', 'POST', 'business/updateBusinessProfile', {}],
+	['campaign', 'addContacts', 'POST', 'campaign/addContacts', { campaignId: 'campaignId', campaignContacts: 'contacts' }],
+	['campaign', 'create', 'POST', 'campaign/create', { campaignName: 'name', campaignTemplate: 'templateName', campaignContacts: 'contacts' }],
+	['campaign', 'delete', 'POST', 'campaign/delete', { campaignId: 'campaignId' }],
+	['campaign', 'get', 'POST', 'campaign/get', { campaignId: 'campaignId' }],
+	['campaign', 'getAll', 'POST', 'campaign/list', {}],
+	['campaign', 'pause', 'POST', 'campaign/pause', { campaignId: 'campaignId' }],
+	['campaign', 'start', 'POST', 'campaign/start', { campaignId: 'campaignId' }],
+	['group', 'get', 'POST', 'group/findGroupInfos', { groupJid: 'groupJid' }],
+	['group', 'getAll', 'GET', 'group/fetchAllGroups', {}],
+	['group', 'getParticipants', 'POST', 'group/fetchParticipants', { groupJid: 'groupJid' }],
+	['connection', 'getAll', 'GET', 'instance/fetchInstances', {}],
+	['connection', 'getState', 'GET', 'instance/connectionState', {}],
+];
+
+for (const [recurso, valor, metodo, caminho, campos] of rotasDaVersao010) {
+	test(`0.10.0 ${recurso} ${valor} calls ${metodo} ${caminho} with the API fields`, () => {
+		const op = operacao(recurso, valor);
+		assert.ok(op, `operation ${valor} missing`);
+		assert.equal(op.routing.request.method, metodo);
+		assert.ok(op.routing.request.url.includes(`"/${caminho}/"`), op.routing.request.url);
+		for (const [nome, propriedade] of Object.entries(campos)) {
+			assert.equal(campo(nome, recurso, valor)?.routing?.send?.property, propriedade, `${nome} -> ${propriedade}`);
+		}
+	});
+}
+
+test('0.10.0 new resources are listed and every new send has Reply Handling', () => {
+	const recursos = props.find((p) => p.name === 'resource').options.map((o) => o.value);
+	for (const r of ['business', 'campaign', 'connection', 'group']) assert.ok(recursos.includes(r), r);
+	const nomes = props.find((p) => p.name === 'resource').options.map((o) => o.name);
+	assert.deepEqual(nomes, [...nomes].sort((a, b) => a.localeCompare(b)));
+	const resposta = props.find((p) => p.name === 'replyFields').displayOptions.show.operation;
+	for (const op of ['sendAudio', 'sendSticker', 'sendProduct', 'sendCatalog', 'sendFlow', 'sendOtp', 'sendDrip']) assert.ok(resposta.includes(op), op);
+});
+
+test('0.10.0 collections send the API fields', () => {
+	const colecao = (nome) => props.find((p) => p.name === nome).options.map((o) => o.routing.send.property).sort();
+	assert.deepEqual(colecao('catalogFields'), ['bodyText', 'catalogId', 'footerText', 'sections', 'thumbnailProductRetailerId']);
+	assert.deepEqual(colecao('flowFields'), ['flowAction', 'flowActionPayload', 'flowCta', 'flowToken', 'footer', 'screenId', 'text']);
+	assert.deepEqual(colecao('chatUpdateFields'), ['ai_memory', 'bot_active', 'contact_name', 'is_archived', 'is_pinned', 'notes', 'status', 'tags']);
+	assert.deepEqual(colecao('chatListOptions'), ['limit', 'offset', 'where']);
+	assert.deepEqual(colecao('profileFields'), ['about', 'address', 'description', 'email', 'vertical', 'websites']);
+	assert.deepEqual(colecao('campaignFields'), ['batchInterval', 'batchSize', 'filterOptout', 'maxBlockRate', 'scheduledAt', 'startImmediately', 'templateLanguage', 'ttlSeconds', 'useMarketingApi', 'variableMapping']);
+	assert.deepEqual(colecao('campaignFilters'), ['limit', 'status']);
+});

@@ -43,6 +43,12 @@ const operacao = (name: string, value: string, action: string, caminho: string, 
 	},
 });
 
+// Same as operacao, for routes that are not POST.
+const operacaoCom = (metodo: 'GET' | 'PUT' | 'DELETE', name: string, value: string, action: string, caminho: string, description?: string, raiz?: string): INodePropertyOptions => {
+	const op = operacao(name, value, action, caminho, description, raiz);
+	return { ...op, routing: { ...op.routing, request: { method: metodo, url: rota(caminho) } } };
+};
+
 const idDe = (displayName: string, name: string, resource: string, operation: string[], description: string): INodeProperties => ({
 	displayName,
 	name,
@@ -65,13 +71,17 @@ const recursos: INodeProperties = {
 		{ name: 'Appointment', value: 'appointment' },
 		{ name: 'Auto Reply', value: 'autoReply' },
 		{ name: 'Backup', value: 'backup' },
+		{ name: 'Business Account', value: 'business' },
 		{ name: 'Cadence', value: 'cadence' },
+		{ name: 'Campaign', value: 'campaign' },
 		{ name: 'Chat', value: 'chat' },
+		{ name: 'Connection', value: 'connection' },
 		{ name: 'Contact', value: 'contact' },
 		{ name: 'CSAT', value: 'csat' },
 		{ name: 'Deal', value: 'deal' },
 		{ name: 'Follow-Up', value: 'followUp' },
 		{ name: 'Form', value: 'form' },
+		{ name: 'Group', value: 'group' },
 		{ name: 'Integration', value: 'integration' },
 		{ name: 'Knowledge Base', value: 'knowledgeBase' },
 		{ name: 'Label', value: 'label' },
@@ -143,7 +153,7 @@ const quemResponde: INodeProperties = {
 	placeholder: 'Add Field',
 	default: {},
 	description: 'Who answers when the customer replies. Without it, a new chat follows the connection setup.',
-	displayOptions: mostrar('message', ['sendMedia', 'sendTemplate', 'sendButtons', 'sendList', 'sendPoll', 'sendLocation', 'sendContact', 'sendCtaUrl']),
+	displayOptions: mostrar('message', ['sendMedia', 'sendTemplate', 'sendButtons', 'sendList', 'sendPoll', 'sendLocation', 'sendContact', 'sendCtaUrl', 'sendAudio', 'sendSticker', 'sendProduct', 'sendCatalog', 'sendFlow', 'sendOtp', 'sendDrip']),
 	options: [campoDoAgente, campoDoModo],
 };
 
@@ -186,6 +196,13 @@ const operacoesDeMensagem: INodeProperties = {
 			routing: { request: { method: 'POST', url: rota('message/sendReaction') } },
 		},
 		{
+			name: 'Send Audio',
+			value: 'sendAudio',
+			action: 'Send a voice message',
+			description: 'Send an audio from a URL or base64. It arrives as a voice message.',
+			routing: { request: { method: 'POST', url: rota('message/sendAudio') } },
+		},
+		{
 			name: 'Send Buttons',
 			value: 'sendButtons',
 			action: 'Send a message with buttons',
@@ -193,11 +210,39 @@ const operacoesDeMensagem: INodeProperties = {
 			routing: { request: { method: 'POST', url: rota('message/sendButtons') } },
 		},
 		{
+			name: 'Send Catalog',
+			value: 'sendCatalog',
+			action: 'Send the product catalog',
+			description: 'Send the catalog of the Meta Commerce Manager, or a list of products by section',
+			routing: { request: { method: 'POST', url: rota('message/sendCatalog') } },
+		},
+		{
 			name: 'Send Contact',
 			value: 'sendContact',
 			action: 'Send a contact card',
 			description: 'Send a contact card with name and phone number',
 			routing: { request: { method: 'POST', url: rota('message/sendContact') } },
+		},
+		{
+			name: 'Send Correction',
+			value: 'edit',
+			action: 'Send a correction of a message',
+			description: 'Send the corrected text quoting the original message. The official API does not edit sent messages, so it counts as a new message.',
+			routing: { request: { method: 'PUT', url: rota('chat/updateMessage') } },
+		},
+		{
+			name: 'Send Drip Sequence',
+			value: 'sendDrip',
+			action: 'Send a sequence of messages',
+			description: 'Send up to 20 messages in order, with a delay between them (up to 120 seconds in total)',
+			routing: { request: { method: 'POST', url: rota('message/sendDrip') } },
+		},
+		{
+			name: 'Send Flow',
+			value: 'sendFlow',
+			action: 'Send a flow form',
+			description: 'Send a form built and published in the WhatsApp Manager',
+			routing: { request: { method: 'POST', url: rota('message/sendFlow') } },
 		},
 		{
 			name: 'Send Link Button',
@@ -235,6 +280,20 @@ const operacoesDeMensagem: INodeProperties = {
 			routing: { request: { method: 'POST', url: rota('message/sendPoll') } },
 		},
 		{
+			name: 'Send Product',
+			value: 'sendProduct',
+			action: 'Send a product',
+			description: 'Send one product of the Meta Commerce Manager catalog',
+			routing: { request: { method: 'POST', url: rota('message/sendProduct') } },
+		},
+		{
+			name: 'Send Sticker',
+			value: 'sendSticker',
+			action: 'Send a sticker',
+			description: 'Send a WebP sticker from a URL or base64',
+			routing: { request: { method: 'POST', url: rota('message/sendSticker') } },
+		},
+		{
 			name: 'Send Template',
 			value: 'sendTemplate',
 			action: 'Send an approved template',
@@ -248,6 +307,13 @@ const operacoesDeMensagem: INodeProperties = {
 			description: 'Send a text message',
 			routing: { request: { method: 'POST', url: rota('message/sendText') } },
 		},
+		{
+			name: 'Send Verification Code',
+			value: 'sendOtp',
+			action: 'Send a verification code',
+			description: 'Send a one-time code with an approved authentication template',
+			routing: { request: { method: 'POST', url: rota('message/sendOtp') } },
+		},
 	],
 	default: 'sendText',
 };
@@ -255,10 +321,10 @@ const operacoesDeMensagem: INodeProperties = {
 const camposDeMensagem: INodeProperties[] = [
 	numero(
 		'message',
-		['sendText', 'sendMedia', 'sendTemplate', 'sendButtons', 'sendList', 'sendPoll', 'sendLocation', 'sendContact', 'sendCtaUrl'],
+		['sendText', 'sendMedia', 'sendTemplate', 'sendButtons', 'sendList', 'sendPoll', 'sendLocation', 'sendContact', 'sendCtaUrl', 'sendAudio', 'sendSticker', 'sendProduct', 'sendCatalog', 'sendFlow', 'sendOtp', 'sendDrip'],
 		'Recipient phone number with country and area code',
 	),
-	numero('message', ['react', 'delete', 'getAll'], 'Phone number of the chat'),
+	numero('message', ['react', 'delete', 'getAll', 'edit'], 'Phone number of the chat'),
 	{
 		displayName: 'Text',
 		name: 'text',
@@ -782,6 +848,10 @@ const operacoesDeConversa: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['chat'] } },
 	options: [
+		operacao('Archive', 'archive', 'Archive or unarchive a chat', 'chat/archiveChat'),
+		operacao('Get Many', 'getAll', 'Get many chats', 'chat/findContacts', 'Chats of this connection, newest first'),
+		operacao('Get Profile Picture', 'getProfilePicture', 'Get the profile picture of a contact', 'chat/fetchProfilePictureUrl', 'The official API rarely shares the picture: most of the time it comes back null'),
+		operacao('Update', 'update', 'Update a chat', 'chat/updateConversation', 'Change labels, notes, AI memory, contact name, AI agent, archived or pinned'),
 		operacao('Send Typing', 'sendPresence', 'Show typing in a chat', 'chat/sendPresence', 'Show "typing..." to the contact. The official API only shows typing, and only after a message from the contact.'),
 		operacao('Toggle AI Agent', 'toggleBot', 'Turn the AI agent on or off in a chat', 'chat/toggleBot'),
 		operacao('Mark as Read', 'markAsRead', 'Mark a message as read', 'chat/markMessageAsRead'),
@@ -795,7 +865,7 @@ const operacoesDeConversa: INodeProperties = {
 };
 
 const camposDeConversa: INodeProperties[] = [
-	numero('chat', ['toggleBot', 'sendPresence'], 'Contact phone number'),
+	numero('chat', ['toggleBot', 'sendPresence', 'archive', 'getProfilePicture', 'update'], 'Contact phone number'),
 	{
 		displayName: 'Presence',
 		name: 'presence',
@@ -970,13 +1040,9 @@ const operacoesDeModelo: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['template'] } },
 	options: [
-		{
-			name: 'Get Many',
-			value: 'list',
-			action: 'Get many templates',
-			description: 'List the message templates of the WhatsApp Business account, with their status',
-			routing: { request: { method: 'GET', url: rota('business/getTemplates') } },
-		},
+		operacao('Create', 'create', 'Create a template', 'business/createTemplate', 'Send a new template to Meta for approval'),
+		operacaoCom('DELETE', 'Delete', 'delete', 'Delete a template', 'business/deleteTemplate', 'Delete the template in every language'),
+		operacaoCom('GET', 'Get Many', 'list', 'Get many templates', 'business/getTemplates', 'List the message templates of the WhatsApp Business account, with their status'),
 	],
 	default: 'list',
 };
@@ -1069,6 +1135,7 @@ const operacoesDeNegocio: INodeProperties = {
 	options: [
 		operacao('Create', 'create', 'Create a deal', 'crm/createDeal', 'Create a deal in the pipeline of this connection. A chat with the same number is linked.', 'deal'),
 		operacao('Get', 'get', 'Get a deal', 'crm/getDeal', 'Get a deal with its stage history and tasks', 'deal'),
+		operacao('Get Custom Fields', 'getCustomFields', 'Get the custom fields of deals', 'crm/listCustomFields', 'Fields you can fill in the Custom Fields of a deal', 'fields'),
 		operacao('Get Many', 'getAll', 'Get many deals', 'crm/listDeals', 'List deals, newest first', 'deals'),
 		operacao('Get Report', 'report', 'Get the pipeline report', 'crm/report', 'Won, lost, win rate, average ticket and deals per stage and source', 'report'),
 		operacao('Get Stages', 'getStages', 'Get the pipeline stages', 'crm/listStages', 'List the pipeline stages of this connection, in board order', 'stages'),
@@ -2667,6 +2734,330 @@ const camposDeIntegracao: INodeProperties[] = [
 	},
 ];
 
+// ── 0.10.0: the API v2 routes the node did not have yet (messages, chats, templates, business account, campaigns,
+// groups and connection). Field names follow the API v2 reference at usezapz.com/docs. ──
+const textos = '={{ $value ? String($value).split(",").map((t) => t.trim()).filter(Boolean) : undefined }}';
+const corpo = (property: string) => ({ send: { type: 'body' as const, property } });
+
+const camposDeMensagemNovos: INodeProperties[] = [
+	{ displayName: 'Audio', name: 'audio', type: 'string', required: true, default: '', placeholder: 'https://example.com/voice.ogg', description: 'Public URL or base64 of the audio. It arrives as a voice message.', displayOptions: mostrar('message', ['sendAudio']), routing: corpo('audio') },
+	{ displayName: 'Sticker', name: 'sticker', type: 'string', required: true, default: '', placeholder: 'https://example.com/sticker.webp', description: 'Public URL or base64 of the WebP sticker', displayOptions: mostrar('message', ['sendSticker']), routing: corpo('sticker') },
+	{
+		displayName: 'Additional Fields',
+		name: 'audioFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['sendAudio', 'sendSticker']),
+		options: [
+			{ displayName: 'MIME Type', name: 'mimetype', type: 'string', default: '', placeholder: 'audio/ogg; codecs=opus', description: 'MIME type when the file goes as base64', routing: corpo('mimetype') },
+		],
+	},
+	{ displayName: 'Catalog ID', name: 'catalogId', type: 'string', required: true, default: '', description: 'ID of the catalog in the Meta Commerce Manager', displayOptions: mostrar('message', ['sendProduct']), routing: corpo('catalogId') },
+	{ displayName: 'Product Retailer ID', name: 'productRetailerId', type: 'string', required: true, default: '', description: 'Retailer ID (SKU) of the product in the catalog', displayOptions: mostrar('message', ['sendProduct']), routing: corpo('productRetailerId') },
+	{
+		displayName: 'Additional Fields',
+		name: 'productFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['sendProduct']),
+		options: [
+			{ displayName: 'Body Text', name: 'bodyText', type: 'string', default: '', routing: corpo('bodyText') },
+			{ displayName: 'Footer Text', name: 'footerText', type: 'string', default: '', routing: corpo('footerText') },
+		],
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'catalogFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['sendCatalog']),
+		options: [
+			{ displayName: 'Body Text', name: 'bodyText', type: 'string', default: '', routing: corpo('bodyText') },
+			{ displayName: 'Catalog ID', name: 'catalogId', type: 'string', default: '', description: 'ID of the catalog in the Meta Commerce Manager', routing: corpo('catalogId') },
+			{ displayName: 'Footer Text', name: 'footerText', type: 'string', default: '', routing: corpo('footerText') },
+			{ displayName: 'Sections (JSON)', name: 'sections', type: 'json', default: '[]', description: 'For a list of products: [{"title":"Shoes","products":[{"product_retailer_id":"SKU1"}]}]', routing: { send: { type: 'body', property: 'sections', value: json('[]') } } },
+			{ displayName: 'Thumbnail Product Retailer ID', name: 'thumbnailProductRetailerId', type: 'string', default: '', description: 'Product shown as the catalog picture', routing: corpo('thumbnailProductRetailerId') },
+		],
+	},
+	{ displayName: 'Flow ID', name: 'flowId', type: 'string', required: true, default: '', description: 'ID of the Flow published in the WhatsApp Manager', displayOptions: mostrar('message', ['sendFlow']), routing: corpo('flowId') },
+	{
+		displayName: 'Additional Fields',
+		name: 'flowFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['sendFlow']),
+		options: [
+			{ displayName: 'Body Text', name: 'text', type: 'string', default: '', routing: corpo('text') },
+			{ displayName: 'Button Text', name: 'flowCta', type: 'string', default: '', placeholder: 'Abrir', routing: corpo('flowCta') },
+			{
+				displayName: 'Flow Action',
+				name: 'flowAction',
+				type: 'options',
+				options: [
+					{ name: 'Data Exchange', value: 'data_exchange' },
+					{ name: 'Navigate', value: 'navigate' },
+				],
+				default: 'navigate',
+				routing: corpo('flowAction'),
+			},
+			{ displayName: 'Flow Token', name: 'flowToken', type: 'string', typeOptions: { password: true }, default: '', routing: corpo('flowToken') },
+			{ displayName: 'Footer', name: 'footer', type: 'string', default: '', routing: corpo('footer') },
+			{ displayName: 'Initial Data (JSON)', name: 'flowActionPayload', type: 'json', default: '{}', description: 'Data of the first screen, used only with Screen ID', routing: { send: { type: 'body', property: 'flowActionPayload', value: json('{}') } } },
+			{ displayName: 'Screen ID', name: 'screenId', type: 'string', default: '', description: 'ID of the first screen of the Flow', routing: corpo('screenId') },
+		],
+	},
+	{ displayName: 'Template Name', name: 'otpTemplate', type: 'string', required: true, default: '', description: 'Name of the approved authentication template', displayOptions: mostrar('message', ['sendOtp']), routing: corpo('template') },
+	{ displayName: 'Code', name: 'code', type: 'string', required: true, default: '', placeholder: '123456', description: 'Up to 15 letters and numbers, no spaces', displayOptions: mostrar('message', ['sendOtp']), routing: corpo('code') },
+	{ displayName: 'Language', name: 'otpLanguage', type: 'string', default: 'pt_BR', description: 'Language code of the template', displayOptions: mostrar('message', ['sendOtp']), routing: corpo('language') },
+	{
+		displayName: 'Messages (JSON)',
+		name: 'dripMessages',
+		type: 'json',
+		required: true,
+		default: '[]',
+		description: 'Up to 20 items in order. Types: text, image, video, audio, document and template; media only by URL. Delay in milliseconds before each item (up to 30000, 120000 in total). Example: [{"type":"text","text":"Hi","delay":0},{"type":"image","media":"https://example.com/a.jpg","delay":3000}].',
+		displayOptions: mostrar('message', ['sendDrip']),
+		routing: { send: { type: 'body', property: 'messages', value: json('[]') } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'dripFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('message', ['sendDrip']),
+		options: [
+			{ displayName: 'Stop on Error', name: 'stopOnError', type: 'boolean', default: false, description: 'Whether to stop the sequence at the first item that fails', routing: corpo('stopOnError') },
+		],
+	},
+	{ displayName: 'Message ID', name: 'editMessageId', type: 'string', required: true, default: '', placeholder: 'wamid.HBgM...', description: 'ID of the message being corrected', displayOptions: mostrar('message', ['edit']), routing: corpo('messageId') },
+	{ displayName: 'Corrected Text', name: 'editText', type: 'string', typeOptions: { rows: 3 }, required: true, default: '', displayOptions: mostrar('message', ['edit']), routing: corpo('text') },
+];
+
+const camposDeConversaH: INodeProperties[] = [
+	{ displayName: 'Archive', name: 'archive', type: 'boolean', default: true, description: 'Whether to archive the chat (off unarchives it)', displayOptions: mostrar('chat', ['archive']), routing: corpo('archive') },
+	{
+		displayName: 'Options',
+		name: 'chatListOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: mostrar('chat', ['getAll']),
+		options: [
+			{ displayName: 'Filter (JSON)', name: 'where', type: 'json', default: '{}', description: 'For one chat: {"remoteJid":"5511999999999@s.whatsapp.net"}', routing: { send: { type: 'body', property: 'where', value: json('{}') } } },
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 500 }, default: 50, description: 'Max number of results to return', routing: corpo('limit') },
+			{ displayName: 'Offset', name: 'offset', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'How many chats to skip, newest first', routing: corpo('offset') },
+		],
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'chatUpdateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('chat', ['update']),
+		options: [
+			{ displayName: 'AI Agent Active', name: 'bot_active', type: 'boolean', default: true, description: 'Whether the AI agent answers this chat', routing: corpo('bot_active') },
+			{ displayName: 'AI Memory', name: 'ai_memory', type: 'string', typeOptions: { rows: 3 }, default: '', description: 'What the AI agent remembers about the customer', routing: corpo('ai_memory') },
+			{ displayName: 'Archived', name: 'is_archived', type: 'boolean', default: false, description: 'Whether the chat is archived', routing: corpo('is_archived') },
+			{ displayName: 'Contact Name', name: 'contact_name', type: 'string', default: '', description: '1 to 120 characters. Changes the contact everywhere.', routing: corpo('contact_name') },
+			{ displayName: 'Labels', name: 'tags', type: 'string', default: '', placeholder: 'VIP, Retorno', description: 'Comma-separated. Replaces the current labels.', routing: { send: { type: 'body', property: 'tags', value: textos } } },
+			{ displayName: 'Notes', name: 'notes', type: 'string', typeOptions: { rows: 3 }, default: '', routing: corpo('notes') },
+			{ displayName: 'Pinned', name: 'is_pinned', type: 'boolean', default: false, description: 'Whether the chat is pinned to the top', routing: corpo('is_pinned') },
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'options',
+				options: [
+					{ name: 'AI Agent', value: 'ai' },
+					{ name: 'Team', value: 'human' },
+				],
+				default: 'ai',
+				description: 'Who handles the chat',
+				routing: corpo('status'),
+			},
+		],
+	},
+];
+
+const camposDeModelo: INodeProperties[] = [
+	{ displayName: 'Template Name', name: 'templateName', type: 'string', required: true, default: '', placeholder: 'order_update', description: 'Lowercase letters, numbers and underscores', displayOptions: mostrar('template', ['create', 'delete']), routing: corpo('name') },
+	{
+		displayName: 'Category',
+		name: 'category',
+		type: 'options',
+		required: true,
+		options: [
+			{ name: 'Authentication', value: 'AUTHENTICATION' },
+			{ name: 'Marketing', value: 'MARKETING' },
+			{ name: 'Utility', value: 'UTILITY' },
+		],
+		default: 'UTILITY',
+		displayOptions: mostrar('template', ['create']),
+		routing: corpo('category'),
+	},
+	{ displayName: 'Language', name: 'templateLanguage', type: 'string', required: true, default: 'pt_BR', description: 'Language code of the template', displayOptions: mostrar('template', ['create']), routing: corpo('language') },
+	{
+		displayName: 'Components (JSON)',
+		name: 'templateComponents',
+		type: 'json',
+		required: true,
+		default: '[{"type":"BODY","text":"Hello {{1}}, your order is ready."}]',
+		description: 'Header, body, footer and buttons in Meta format',
+		displayOptions: mostrar('template', ['create']),
+		routing: { send: { type: 'body', property: 'components', value: json('[]') } },
+	},
+];
+
+const operacoesDeConta: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['business'] } },
+	options: [
+		operacaoCom('GET', 'Get Analytics', 'getAnalytics', 'Get the message analytics', 'business/getAnalytics', 'Messages and cost per category in the last 30 days, as Meta delivers them'),
+		operacaoCom('GET', 'Get Phone Numbers', 'getPhoneNumbers', 'Get the phone numbers of the account', 'business/getPhoneNumbers', 'Numbers of the WhatsApp Business account, with quality rating and status'),
+		operacaoCom('GET', 'Get Profile', 'getProfile', 'Get the business profile', 'business/getBusinessProfile'),
+		operacaoCom('GET', 'Get Usage', 'getUsage', 'Get the usage of today', 'business/getUsage', 'Messages sent today, by type'),
+		operacao('Update Profile', 'updateProfile', 'Update the business profile', 'business/updateBusinessProfile', 'Change about, address, description, email, websites and category'),
+	],
+	default: 'getProfile',
+};
+
+const camposDeConta: INodeProperties[] = [
+	{
+		displayName: 'Update Fields',
+		name: 'profileFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('business', ['updateProfile']),
+		options: [
+			{ displayName: 'About', name: 'about', type: 'string', default: '', description: 'Up to 139 characters', routing: corpo('about') },
+			{ displayName: 'Address', name: 'address', type: 'string', default: '', description: 'Up to 256 characters', routing: corpo('address') },
+			{ displayName: 'Category', name: 'vertical', type: 'string', default: '', placeholder: 'RETAIL', description: 'Business category code of Meta', routing: corpo('vertical') },
+			{ displayName: 'Description', name: 'description', type: 'string', typeOptions: { rows: 3 }, default: '', description: 'Up to 512 characters', routing: corpo('description') },
+			{ displayName: 'Email', name: 'email', type: 'string', placeholder: 'name@email.com', default: '', routing: corpo('email') },
+			{ displayName: 'Websites', name: 'websites', type: 'string', default: '', placeholder: 'https://example.com', description: 'Up to 2, comma-separated', routing: { send: { type: 'body', property: 'websites', value: textos } } },
+		],
+	},
+];
+
+const operacoesDeCampanha: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['campaign'] } },
+	options: [
+		operacao('Add Contacts', 'addContacts', 'Add contacts to a campaign', 'campaign/addContacts', 'One invalid number refuses the whole list'),
+		operacao('Create', 'create', 'Create a campaign', 'campaign/create', 'Template campaign with its contacts. It can start now or at a scheduled time.'),
+		operacao('Delete', 'delete', 'Delete a campaign', 'campaign/delete', 'Pause a running campaign before deleting it'),
+		operacao('Get', 'get', 'Get a campaign', 'campaign/get', 'Campaign with the count of pending, sent and failed contacts'),
+		operacao('Get Many', 'getAll', 'Get many campaigns', 'campaign/list'),
+		operacao('Pause', 'pause', 'Pause a campaign', 'campaign/pause', 'Only a running campaign'),
+		operacao('Start', 'start', 'Start or resume a campaign', 'campaign/start', 'Only a draft or paused campaign'),
+	],
+	default: 'getAll',
+};
+
+const camposDeCampanha: INodeProperties[] = [
+	idDe('Campaign ID', 'campaignId', 'campaign', ['addContacts', 'delete', 'get', 'pause', 'start'], 'ID of the campaign (Get Many lists them)'),
+	{ displayName: 'Name', name: 'campaignName', type: 'string', required: true, default: '', displayOptions: mostrar('campaign', ['create']), routing: corpo('name') },
+	{ displayName: 'Template Name', name: 'campaignTemplate', type: 'string', required: true, default: '', description: 'Name of the template approved by Meta', displayOptions: mostrar('campaign', ['create']), routing: corpo('templateName') },
+	{
+		displayName: 'Contacts (JSON)',
+		name: 'campaignContacts',
+		type: 'json',
+		required: true,
+		default: '[{"phone":"5511999999999","variables":{"nome":"Ana"}}]',
+		description: 'Phone with country code (8 to 15 digits) and the template variables. A repeated phone goes once.',
+		displayOptions: mostrar('campaign', ['create', 'addContacts']),
+		routing: { send: { type: 'body', property: 'contacts', value: json('[]') } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'campaignFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('campaign', ['create']),
+		options: [
+			{ displayName: 'Batch Interval (Seconds)', name: 'batchInterval', type: 'number', typeOptions: { minValue: 1 }, default: 60, routing: corpo('batchInterval') },
+			{ displayName: 'Batch Size', name: 'batchSize', type: 'number', typeOptions: { minValue: 1 }, default: 30, description: 'Messages per batch', routing: corpo('batchSize') },
+			{ displayName: 'Max Block Rate', name: 'maxBlockRate', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'Block rate that pauses the campaign by itself', routing: corpo('maxBlockRate') },
+			{ displayName: 'Scheduled At', name: 'scheduledAt', type: 'dateTime', default: '', description: 'When to start. The campaign waits as scheduled. Ignored with Start Immediately.', routing: corpo('scheduledAt') },
+			{ displayName: 'Skip Opted-Out Contacts', name: 'filterOptout', type: 'boolean', default: true, description: 'Whether to skip contacts who asked not to receive messages', routing: corpo('filterOptout') },
+			{ displayName: 'Start Immediately', name: 'startImmediately', type: 'boolean', default: false, description: 'Whether to start sending right after creating', routing: corpo('startImmediately') },
+			{ displayName: 'Template Language', name: 'templateLanguage', type: 'string', default: 'pt_BR', routing: corpo('templateLanguage') },
+			{ displayName: 'TTL (Seconds)', name: 'ttlSeconds', type: 'number', typeOptions: { minValue: 43200 }, default: 43200, description: 'How long Meta keeps trying to deliver (at least 43200)', routing: corpo('ttlSeconds') },
+			{ displayName: 'Use Marketing Messages API', name: 'useMarketingApi', type: 'boolean', default: true, description: 'Whether to send through the Marketing Messages API of Meta', routing: corpo('useMarketingApi') },
+			{ displayName: 'Variable Mapping (JSON)', name: 'variableMapping', type: 'json', default: '{}', description: 'Which contact variable fills each template variable', routing: { send: { type: 'body', property: 'variableMapping', value: json('{}') } } },
+		],
+	},
+	{
+		displayName: 'Filters',
+		name: 'campaignFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('campaign', ['getAll']),
+		options: [
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 500 }, default: 50, description: 'Max number of results to return', routing: corpo('limit') },
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'options',
+				options: [
+					{ name: 'Completed', value: 'completed' },
+					{ name: 'Draft', value: 'draft' },
+					{ name: 'Paused', value: 'paused' },
+					{ name: 'Running', value: 'running' },
+					{ name: 'Scheduled', value: 'scheduled' },
+				],
+				default: 'running',
+				routing: corpo('status'),
+			},
+		],
+	},
+];
+
+const operacoesDeGrupo: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['group'] } },
+	options: [
+		operacao('Get', 'get', 'Get a group', 'group/findGroupInfos', 'Group with its participants. Groups exist only on QR Code connections.'),
+		operacaoCom('GET', 'Get Many', 'getAll', 'Get many groups', 'group/fetchAllGroups', 'Groups of this connection. On the official API the list is empty.'),
+		operacao('Get Participants', 'getParticipants', 'Get the participants of a group', 'group/fetchParticipants', undefined, 'participants'),
+	],
+	default: 'getAll',
+};
+
+const camposDeGrupo: INodeProperties[] = [
+	idDe('Group ID', 'groupJid', 'group', ['get', 'getParticipants'], 'Group JID, for example 120363000000000000@g.us (Get Many lists them)'),
+];
+
+const operacoesDeConexao: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['connection'] } },
+	options: [
+		operacaoCom('GET', 'Get Many', 'getAll', 'Get many connections', 'instance/fetchInstances', 'WhatsApp connections of the account'),
+		operacaoCom('GET', 'Get State', 'getState', 'Get the state of the connection', 'instance/connectionState', 'Whether the number of this key is connected, with its quality rating'),
+	],
+	default: 'getState',
+};
+
 export class Zapz implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'ZAPZ',
@@ -2748,6 +3139,16 @@ export class Zapz implements INodeType {
 			...camposDeCsat,
 			comErroDaApi(operacoesDeIntegracao),
 			...camposDeIntegracao,
+			...camposDeMensagemNovos,
+			...camposDeConversaH,
+			...camposDeModelo,
+			comErroDaApi(operacoesDeConta),
+			...camposDeConta,
+			comErroDaApi(operacoesDeCampanha),
+			...camposDeCampanha,
+			comErroDaApi(operacoesDeGrupo),
+			...camposDeGrupo,
+			comErroDaApi(operacoesDeConexao),
 		],
 	};
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0
+
+- Message: send audio (as a voice message), sticker, product, catalog, WhatsApp Flow, verification code (approved
+  authentication template) and a drip sequence of up to 20 messages; Send Correction sends the corrected text quoting
+  the original message. Reply Handling covers the new sends.
+- Chat: archive, list chats, get the profile picture and update a chat (labels, notes, AI memory, contact name,
+  archived, pinned, AI or team).
+- Deal: get the custom fields. Template: create and delete.
+- New resources Business Account (profile, phone numbers, usage, analytics), Campaign (create, add contacts, get, list,
+  start, pause, delete), Group (QR Code connections) and Connection (list and state).
+
 ## 0.9.0
 
 - New resource Training: AI training summary per week, mark a wrong AI answer, dismiss a marked error and update an

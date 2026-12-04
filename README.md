@@ -132,6 +132,18 @@ The sender number is in `data.from` and the text in `data.message`.
 | Contact | Get Suggestions, Decide Suggestion | `contacts/suggestions`, `contacts/decideSuggestion` |
 | CSAT | Get Many | `csat/list` |
 | Integration | Get Many, Get Activity | `integrations/list`, `integrations/activity` |
+| Message | Send Audio, Send Sticker | `message/sendAudio`, `message/sendSticker` |
+| Message | Send Product, Send Catalog, Send Flow | `message/sendProduct`, `message/sendCatalog`, `message/sendFlow` |
+| Message | Send Verification Code | `message/sendOtp` |
+| Message | Send Drip Sequence | `message/sendDrip` |
+| Message | Send Correction | `chat/updateMessage` |
+| Chat | Archive, Get Many, Get Profile Picture, Update | `chat/archiveChat`, `chat/findContacts`, `chat/fetchProfilePictureUrl`, `chat/updateConversation` |
+| Deal | Get Custom Fields | `crm/listCustomFields` |
+| Template | Create, Delete | `business/createTemplate`, `business/deleteTemplate` |
+| Business Account | Get Profile, Update Profile, Get Phone Numbers, Get Usage, Get Analytics | `business/*` |
+| Campaign | Create, Add Contacts, Get, Get Many, Start, Pause, Delete | `campaign/*` |
+| Group | Get, Get Many, Get Participants | `group/findGroupInfos`, `group/fetchAllGroups`, `group/fetchParticipants` |
+| Connection | Get Many, Get State | `instance/fetchInstances`, `instance/connectionState` |
 
 A poll with up to 3 short options arrives as reply buttons; with 4 to 10 options it arrives as a list. The customer's
 choice comes back in the trigger with the ID `poll_0`, `poll_1` and so on, in the order of the options. The official
@@ -153,6 +165,12 @@ one) for a customer on WhatsApp, at its external start block; the workflow must 
 
 Products, media, auto reply and follow-up settings, backup and ad spend changes need the account owner key. Enrolling in
 a cadence sends its first step after the step delay, through the connection number.
+
+The official API does not edit sent messages: Send Correction sends the corrected text quoting the original message,
+and it counts as a new message. Send Verification Code needs an approved authentication template. Send Product and Send
+Catalog need a catalog linked in the Meta Commerce Manager, and Send Flow a published WhatsApp Flow. Update Profile needs
+the token of the connection to have permission to manage the WhatsApp Business account. Groups work on QR Code
+connections only.
 
 The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
 n8n AI agent.
