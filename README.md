@@ -116,6 +116,17 @@ The sender number is in `data.from` and the text in `data.message`.
 | Note | Create, Get Many | `notes/create`, `notes/list` |
 | Macro | Get Many, Run | `macros/list`, `macros/run` |
 | Pix Charge | Create, Get Many, Mark as Paid, Cancel | `pix/charge`, `pix/list`, `pix/markPaid`, `pix/cancel` |
+| Link | Create Campaign Link, Create Redirect Link, Get Many, Get Stats, Update, Delete | `links/*` |
+| Product | Create, Get Many, Update, Delete | `products/*` |
+| Media | Upload, Get Many, Delete | `media/*` |
+| Form | Create, Get, Update, Validate, Publish | `forms/create`, `forms/get`, `forms/update`, `forms/validate`, `forms/publish` |
+| Cadence | Get, Get Many, Enroll, Unenroll | `cadence/*` |
+| Auto Reply | Get, Update | `autoReply/*` |
+| Follow-Up | Get Settings, Update Settings, Get Queue, Dismiss | `followUp/*` |
+| Notification | Get Many, Mark as Read | `notifications/*` |
+| Metric | Get Overview | `metrics/overview` |
+| Backup | Export | `backup/export` |
+| Ad Spend | Set, Get Many, Delete | `ads/*` |
 
 A poll with up to 3 short options arrives as reply buttons; with 4 to 10 options it arrives as a list. The customer's
 choice comes back in the trigger with the ID `poll_0`, `poll_1` and so on, in the order of the options. The official
@@ -134,6 +145,9 @@ lists. A Pix charge sends the customer the QR code and the copy and paste code; 
 Updating an AI agent publishes the change right away; turn Publish off to keep it as a draft for review in ZAPZ. A
 model is set with the AI connection and model IDs listed by Get Models. Workflow Run starts a ZAPZ workflow (not an n8n
 one) for a customer on WhatsApp, at its external start block; the workflow must be on, and Data reaches it as values.
+
+Products, media, auto reply and follow-up settings, backup and ad spend changes need the account owner key. Enrolling in
+a cadence sends its first step after the step delay, through the connection number.
 
 The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
 n8n AI agent.

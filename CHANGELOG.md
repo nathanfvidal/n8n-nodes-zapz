@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+- New resources Link, Product and Media: campaign and redirect links (create, update, delete, list, clicks), catalog
+  products and the media library (upload by URL or base64, list, delete).
+- Form: create, get, update, validate and publish forms.
+- New resources Cadence, Auto Reply, Follow-Up, Notification, Metric, Backup and Ad Spend: enroll and remove contacts
+  from cadences, read and change auto replies and AI follow-up, the follow-up queue, notifications, metrics overview,
+  connection backup and monthly ad spend.
+
 ## 0.7.0
 
 - AI Agent: get an agent, list the AI models, turn it on or off and update name, prompt, model and settings (published

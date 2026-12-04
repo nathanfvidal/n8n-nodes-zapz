@@ -208,3 +208,90 @@ test('agent update and workflow run send the API fields from their collections',
 	assert.deepEqual(filtros, ['completed', 'completed_with_errors', 'failed', 'running', 'waiting']);
 });
 
+// 0.8.0: links, products, media library and forms (API v2 plan 022, phase 3, batch E, 2026-12-04).
+const rotasDoLoteE = [
+	['link', 'getAll', 'links/list', {}],
+	['link', 'createCampaign', 'links/createCampaign', { linkName: 'name', linkMessage: 'message' }],
+	['link', 'createRedirect', 'links/createRedirect', { linkName: 'name' }],
+	['link', 'update', 'links/update', { link_id: 'link_id' }],
+	['link', 'delete', 'links/delete', { link_id: 'link_id' }],
+	['link', 'stats', 'links/stats', { link_id: 'link_id', days: 'days' }],
+	['product', 'getAll', 'products/list', {}],
+	['product', 'create', 'products/create', { productName: 'name', price: 'price' }],
+	['product', 'update', 'products/update', { product_id: 'product_id' }],
+	['product', 'delete', 'products/delete', { product_id: 'product_id' }],
+	['media', 'getAll', 'media/list', { type: 'type' }],
+	['media', 'upload', 'media/upload', { file_name: 'file_name', mime_type: 'mime_type', scope: 'scope' }],
+	['media', 'delete', 'media/delete', { media_id: 'media_id' }],
+	['form', 'create', 'forms/create', { formName: 'name', formDefinition: 'definition' }],
+	['form', 'get', 'forms/get', { formId: 'formulario_id' }],
+	['form', 'update', 'forms/update', { formId: 'formulario_id' }],
+	['form', 'validate', 'forms/validate', { formId: 'formulario_id' }],
+	['form', 'publish', 'forms/publish', { formId: 'formulario_id' }],
+];
+
+for (const [recurso, valor, caminho, campos] of rotasDoLoteE) {
+	test(`${recurso} ${valor} calls POST ${caminho} with the API fields`, () => {
+		const op = operacao(recurso, valor);
+		assert.ok(op, `operation ${valor} missing`);
+		assert.equal(op.routing.request.method, 'POST');
+		assert.ok(op.routing.request.url.includes(`"/${caminho}/"`), op.routing.request.url);
+		for (const [nome, propriedade] of Object.entries(campos)) {
+			assert.equal(campo(nome, recurso, valor)?.routing?.send?.property, propriedade, `${nome} -> ${propriedade}`);
+		}
+	});
+}
+
+test('batch E collections send the API fields', () => {
+	const colecao = (nome) => props.find((p) => p.name === nome).options.map((o) => o.routing.send.property).sort();
+	assert.deepEqual(colecao('campaignLinkFields'), ['active', 'expires_at', 'tags', 'usage_limit']);
+	assert.deepEqual(colecao('redirectLinkFields'), ['active', 'connection_ids', 'message']);
+	assert.deepEqual(colecao('linkUpdateFields'), ['active', 'connection_ids', 'expires_at', 'message', 'name', 'tags', 'usage_limit']);
+	assert.deepEqual(colecao('productUpdateFields'), ['active', 'category', 'currency', 'description', 'name', 'price']);
+	assert.deepEqual(colecao('productFilters'), ['active', 'limit', 'offset', 'search']);
+	assert.deepEqual(colecao('formUpdateFields'), ['definition', 'message', 'name', 'valid_hours']);
+	const fonte = props.filter((p) => p.displayOptions?.show?.source);
+	assert.deepEqual(fonte.map((p) => [p.name, p.routing.send.property, p.displayOptions.show.source[0]]).sort(), [['base64', 'base64', 'base64'], ['url', 'url', 'url']]);
+	const tags = props.find((p) => p.name === 'campaignLinkFields').options.find((o) => o.name === 'tags');
+	assert.match(tags.routing.send.value, /split\(","\)/);
+});
+
+const rotasDoLoteF = [
+	['cadence', 'getAll', 'cadence/list', {}],
+	['cadence', 'get', 'cadence/list', { cadence_id: 'cadence_id' }],
+	['cadence', 'enroll', 'cadence/enroll', { cadence_id: 'cadence_id', number: 'number', conversation_id: 'conversation_id' }],
+	['cadence', 'unenroll', 'cadence/unenroll', { cadence_id: 'cadence_id', number: 'number' }],
+	['autoReply', 'get', 'autoReply/get', {}],
+	['autoReply', 'update', 'autoReply/update', { scope: 'scope' }],
+	['followUp', 'get', 'followUp/get', {}],
+	['followUp', 'update', 'followUp/update', { scope: 'scope' }],
+	['followUp', 'getQueue', 'followUp/queue', {}],
+	['followUp', 'dismiss', 'followUp/dismiss', { number: 'number', dismissDays: 'days' }],
+	['notification', 'getAll', 'notifications/list', { unread_only: 'unread_only' }],
+	['notification', 'markRead', 'notifications/markRead', { markAll: 'all', notification_ids: 'notification_ids' }],
+	['metrics', 'overview', 'metrics/overview', { metricsDays: 'days' }],
+	['backup', 'export', 'backup/export', {}],
+	['adSpend', 'getAll', 'ads/listSpend', { filterMonth: 'month' }],
+	['adSpend', 'set', 'ads/setSpend', { month: 'month', origin: 'origin', amount: 'amount' }],
+	['adSpend', 'delete', 'ads/deleteSpend', { spend_id: 'spend_id' }],
+];
+
+for (const [recurso, valor, caminho, campos] of rotasDoLoteF) {
+	test(`${recurso} ${valor} calls POST ${caminho} with the API fields`, () => {
+		const op = operacao(recurso, valor);
+		assert.ok(op, `operation ${valor} missing`);
+		assert.equal(op.routing.request.method, 'POST');
+		assert.ok(op.routing.request.url.includes(`"/${caminho}/"`), op.routing.request.url);
+		for (const [nome, propriedade] of Object.entries(campos)) {
+			assert.equal(campo(nome, recurso, valor)?.routing?.send?.property, propriedade, `${nome} -> ${propriedade}`);
+		}
+	});
+}
+
+test('batch F settings send the API fields', () => {
+	const colecao = (nome) => props.find((p) => p.name === nome).options.map((o) => o.routing.send.property).sort();
+	assert.deepEqual(colecao('autoReplyFields'), ['out_of_hours_ai_continues', 'out_of_hours_enabled', 'out_of_hours_interval_min', 'welcome_enabled', 'welcome_text']);
+	assert.deepEqual(colecao('followUpFields'), ['enabled', 'stalled_days', 'weekdays', 'window_end', 'window_start']);
+	const dias = props.find((p) => p.name === 'followUpFields').options.find((o) => o.name === 'weekdays');
+	assert.match(dias.routing.send.value, /Number\(t\.trim\(\)\)/);
+});

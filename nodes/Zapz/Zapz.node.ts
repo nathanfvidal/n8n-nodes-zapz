@@ -60,18 +60,28 @@ const recursos: INodeProperties = {
 	type: 'options',
 	noDataExpression: true,
 	options: [
+		{ name: 'Ad Spend', value: 'adSpend' },
 		{ name: 'AI Agent', value: 'agent' },
 		{ name: 'Appointment', value: 'appointment' },
+		{ name: 'Auto Reply', value: 'autoReply' },
+		{ name: 'Backup', value: 'backup' },
+		{ name: 'Cadence', value: 'cadence' },
 		{ name: 'Chat', value: 'chat' },
 		{ name: 'Contact', value: 'contact' },
 		{ name: 'Deal', value: 'deal' },
+		{ name: 'Follow-Up', value: 'followUp' },
 		{ name: 'Form', value: 'form' },
 		{ name: 'Knowledge Base', value: 'knowledgeBase' },
 		{ name: 'Label', value: 'label' },
+		{ name: 'Link', value: 'link' },
 		{ name: 'Macro', value: 'macro' },
+		{ name: 'Media', value: 'media' },
 		{ name: 'Message', value: 'message' },
+		{ name: 'Metric', value: 'metrics' },
 		{ name: 'Note', value: 'note' },
+		{ name: 'Notification', value: 'notification' },
 		{ name: 'Pix Charge', value: 'pixCharge' },
+		{ name: 'Product', value: 'product' },
 		{ name: 'Quick Reply', value: 'quickReply' },
 		{ name: 'Task', value: 'task' },
 		{ name: 'Team', value: 'team' },
@@ -857,6 +867,20 @@ const operacoesDeFormulario: INodeProperties = {
 	displayOptions: { show: { resource: ['form'] } },
 	options: [
 		{
+			name: 'Create',
+			value: 'create',
+			action: 'Create a form draft',
+			description: 'Draft on this connection. CPF, card, password and bank account fields are refused.',
+			routing: { request: { method: 'POST', url: rota('forms/create') }, output: { postReceive: [{ type: 'rootProperty', properties: { property: 'form' } }] } },
+		},
+		{
+			name: 'Get',
+			value: 'get',
+			action: 'Get a form',
+			description: 'Draft and status of a form of this connection, published or not',
+			routing: { request: { method: 'POST', url: rota('forms/get') }, output: { postReceive: [{ type: 'rootProperty', properties: { property: 'form' } }] } },
+		},
+		{
 			name: 'Get Many',
 			value: 'list',
 			action: 'Get many forms',
@@ -870,11 +894,31 @@ const operacoesDeFormulario: INodeProperties = {
 			routing: { request: { method: 'POST', url: rota('forms/responses') } },
 		},
 		{
+			name: 'Publish',
+			value: 'publish',
+			action: 'Publish a form',
+			description: 'WhatsApp Flow on the official API; questions in the chat on a QR Code connection',
+			routing: { request: { method: 'POST', url: rota('forms/publish') } },
+		},
+		{
 			name: 'Send',
 			value: 'send',
 			action: 'Send a form in a chat',
 			description: 'Send a published WhatsApp form to the chat with this number',
 			routing: { request: { method: 'POST', url: rota('forms/send') } },
+		},
+		{
+			name: 'Update',
+			value: 'update',
+			action: 'Update a form draft',
+			routing: { request: { method: 'POST', url: rota('forms/update') }, output: { postReceive: [{ type: 'rootProperty', properties: { property: 'form' } }] } },
+		},
+		{
+			name: 'Validate',
+			value: 'validate',
+			action: 'Validate a form',
+			description: 'Checks the draft as the Publish button does, without publishing',
+			routing: { request: { method: 'POST', url: rota('forms/validate') } },
 		},
 	],
 	default: 'send',
@@ -888,8 +932,8 @@ const camposDeFormulario: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'ID of the form published in ZAPZ (Get Many lists them)',
-		displayOptions: mostrar('form', ['send', 'responses']),
+		description: 'ID of the form in ZAPZ (Get Many lists the published ones)',
+		displayOptions: mostrar('form', ['send', 'responses', 'get', 'update', 'validate', 'publish']),
 		routing: { send: { type: 'body', property: 'formulario_id' } },
 	},
 	{
@@ -1574,6 +1618,276 @@ const camposDeFluxo: INodeProperties[] = [
 	},
 ];
 
+// ── Links, products, media library and forms (API v2 plan 022, phase 3, batch E) ──
+
+// Comma-separated text sent as a list.
+const separado = '={{ $value ? String($value).split(",").map((t) => t.trim()).filter((t) => t) : undefined }}';
+
+const operacoesDeLink: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['link'] } },
+	options: [
+		operacao('Create Campaign Link', 'createCampaign', 'Create a campaign link', 'links/createCampaign', 'wa.me link with a ready message, on this connection. Chats that arrive with the message are credited to the link.', 'link'),
+		operacao('Create Redirect Link', 'createRedirect', 'Create a redirect link', 'links/createRedirect', 'Short link that spreads contacts across numbers. It must include this connection.', 'link'),
+		operacao('Delete', 'delete', 'Delete a link', 'links/delete'),
+		operacao('Get Many', 'getAll', 'Get many links', 'links/list', 'Campaign links of this connection and redirect links that include it', 'links'),
+		operacao('Get Stats', 'stats', 'Get the clicks of a link', 'links/stats', 'Campaign link: hits and people per day. Redirect link: total clicks.'),
+		operacao('Update', 'update', 'Update a link', 'links/update', undefined, 'link'),
+	],
+	default: 'getAll',
+};
+
+const camposDoLink = (comNome: boolean): INodeProperties[] => [
+	...(comNome ? [{ displayName: 'Name', name: 'name', type: 'string' as const, default: '', routing: { send: { type: 'body' as const, property: 'name' } } }] : []),
+	{ displayName: 'Active', name: 'active', type: 'boolean', default: true, description: 'Whether the link works', routing: { send: { type: 'body', property: 'active' } } },
+	{ displayName: 'Connection IDs', name: 'connection_ids', type: 'string', default: '', description: 'Redirect link only: comma-separated connections of the rotation', routing: { send: { type: 'body', property: 'connection_ids', value: separado } } },
+	{ displayName: 'Expires At', name: 'expires_at', type: 'dateTime', default: '', description: 'Campaign link only: date the link stops working', routing: { send: { type: 'body', property: 'expires_at' } } },
+	{ displayName: 'Message', name: 'message', type: 'string', typeOptions: { rows: 3 }, default: '', description: 'Ready message (campaign link: at least 20 characters)', routing: { send: { type: 'body', property: 'message' } } },
+	{ displayName: 'Tags', name: 'tags', type: 'string', default: '', description: 'Campaign link only: comma-separated labels applied to who arrives', routing: { send: { type: 'body', property: 'tags', value: separado } } },
+	{ displayName: 'Usage Limit', name: 'usage_limit', type: 'number', typeOptions: { minValue: 1 }, default: 100, description: 'Campaign link only: max number of people', routing: { send: { type: 'body', property: 'usage_limit' } } },
+];
+
+const camposDeLink: INodeProperties[] = [
+	{
+		displayName: 'Link Name or ID',
+		name: 'link_id',
+		type: 'options',
+		typeOptions: lista('links/list', 'links', 'name', 'link_id'),
+		required: true,
+		default: '',
+		description: `Link of this connection. ${DINAMICA}.`,
+		displayOptions: mostrar('link', ['update', 'delete', 'stats']),
+		routing: { send: { type: 'body', property: 'link_id' } },
+	},
+	{ displayName: 'Name', name: 'linkName', type: 'string', required: true, default: '', displayOptions: mostrar('link', ['createCampaign', 'createRedirect']), routing: { send: { type: 'body', property: 'name' } } },
+	{ displayName: 'Message', name: 'linkMessage', type: 'string', typeOptions: { rows: 3 }, required: true, default: '', description: 'Ready message, at least 20 characters', displayOptions: mostrar('link', ['createCampaign']), routing: { send: { type: 'body', property: 'message' } } },
+	{
+		displayName: 'Additional Fields',
+		name: 'campaignLinkFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('link', ['createCampaign']),
+		options: camposDoLink(false).filter((c) => !['connection_ids', 'message'].includes(c.name)),
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'redirectLinkFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('link', ['createRedirect']),
+		options: camposDoLink(false).filter((c) => ['active', 'connection_ids', 'message'].includes(c.name)),
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'linkUpdateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('link', ['update']),
+		options: camposDoLink(true),
+	},
+	{ displayName: 'Days', name: 'days', type: 'number', typeOptions: { minValue: 1, maxValue: 365 }, default: 30, description: 'How many days back', displayOptions: mostrar('link', ['stats']), routing: { send: { type: 'body', property: 'days' } } },
+];
+
+const operacoesDeProduto: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['product'] } },
+	options: [
+		operacao('Create', 'create', 'Create a product', 'products/create', 'Catalog of the whole account. Owner key only.', 'product'),
+		operacao('Delete', 'delete', 'Delete a product', 'products/delete'),
+		operacao('Get Many', 'getAll', 'Get many products', 'products/list', undefined, 'products'),
+		operacao('Update', 'update', 'Update a product', 'products/update', undefined, 'product'),
+	],
+	default: 'getAll',
+};
+
+const camposDoProduto: INodeProperties[] = [
+	{ displayName: 'Active', name: 'active', type: 'boolean', default: true, description: 'Whether the product shows in the catalog', routing: { send: { type: 'body', property: 'active' } } },
+	{ displayName: 'Category', name: 'category', type: 'string', default: '', routing: { send: { type: 'body', property: 'category' } } },
+	{ displayName: 'Currency', name: 'currency', type: 'string', default: 'BRL', routing: { send: { type: 'body', property: 'currency' } } },
+	{ displayName: 'Description', name: 'description', type: 'string', typeOptions: { rows: 3 }, default: '', routing: { send: { type: 'body', property: 'description' } } },
+];
+
+const camposDeProduto: INodeProperties[] = [
+	{
+		displayName: 'Product Name or ID',
+		name: 'product_id',
+		type: 'options',
+		typeOptions: lista('products/list', 'products', 'name', 'product_id'),
+		required: true,
+		default: '',
+		description: `Product of the catalog. ${DINAMICA}.`,
+		displayOptions: mostrar('product', ['update', 'delete']),
+		routing: { send: { type: 'body', property: 'product_id' } },
+	},
+	{ displayName: 'Name', name: 'productName', type: 'string', required: true, default: '', displayOptions: mostrar('product', ['create']), routing: { send: { type: 'body', property: 'name' } } },
+	{ displayName: 'Price', name: 'price', type: 'number', typeOptions: { minValue: 0, numberPrecision: 2 }, required: true, default: 0, description: '19.9 is 19.90 in the currency', displayOptions: mostrar('product', ['create']), routing: { send: { type: 'body', property: 'price' } } },
+	{
+		displayName: 'Additional Fields',
+		name: 'productFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('product', ['create']),
+		options: camposDoProduto,
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'productUpdateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('product', ['update']),
+		options: [
+			...camposDoProduto,
+			{ displayName: 'Name', name: 'name', type: 'string', default: '', routing: { send: { type: 'body', property: 'name' } } },
+			{ displayName: 'Price', name: 'price', type: 'number', typeOptions: { minValue: 0, numberPrecision: 2 }, default: 0, routing: { send: { type: 'body', property: 'price' } } },
+		],
+	},
+	{
+		displayName: 'Filters',
+		name: 'productFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('product', ['getAll']),
+		options: [
+			{ displayName: 'Active', name: 'active', type: 'boolean', default: true, description: 'Whether to return only active (on) or only inactive (off) products', routing: { send: { type: 'body', property: 'active' } } },
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 200 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
+			{ displayName: 'Offset', name: 'offset', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'How many products to skip', routing: { send: { type: 'body', property: 'offset' } } },
+			{ displayName: 'Search', name: 'search', type: 'string', default: '', description: 'Part of the name', routing: { send: { type: 'body', property: 'search' } } },
+		],
+	},
+];
+
+const operacoesDeMidia: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['media'] } },
+	options: [
+		operacao('Delete', 'delete', 'Delete a file of the media library', 'media/delete'),
+		operacao('Get Many', 'getAll', 'Get many files of the media library', 'media/list', 'Files of this connection and of the whole account, with a link valid for 1 hour', 'files'),
+		operacao('Upload', 'upload', 'Upload a file to the media library', 'media/upload', 'Up to 16 MB. Owner key only.', 'media'),
+	],
+	default: 'getAll',
+};
+
+const camposDeMidia: INodeProperties[] = [
+	{
+		displayName: 'File Name or ID',
+		name: 'media_id',
+		type: 'options',
+		typeOptions: lista('media/list', 'files', 'file_name', 'media_id'),
+		required: true,
+		default: '',
+		description: `File of the media library. ${DINAMICA}.`,
+		displayOptions: mostrar('media', ['delete']),
+		routing: { send: { type: 'body', property: 'media_id' } },
+	},
+	{ displayName: 'File Name', name: 'file_name', type: 'string', required: true, default: '', placeholder: 'menu.pdf', displayOptions: mostrar('media', ['upload']), routing: { send: { type: 'body', property: 'file_name' } } },
+	{
+		displayName: 'MIME Type',
+		name: 'mime_type',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'application/pdf',
+		description: 'JPG, PNG and WEBP images; MP3, M4A, OGG, AAC, AMR and OPUS audio; MP4 and 3GP video; PDF, Word, Excel, PowerPoint and TXT',
+		displayOptions: mostrar('media', ['upload']),
+		routing: { send: { type: 'body', property: 'mime_type' } },
+	},
+	{
+		displayName: 'Source',
+		name: 'source',
+		type: 'options',
+		options: [
+			{ name: 'Base64', value: 'base64' },
+			{ name: 'URL', value: 'url' },
+		],
+		default: 'url',
+		displayOptions: mostrar('media', ['upload']),
+	},
+	{ displayName: 'File URL', name: 'url', type: 'string', required: true, default: '', placeholder: 'https://example.com/menu.pdf', description: 'HTTPS address of the file', displayOptions: { show: { resource: ['media'], operation: ['upload'], source: ['url'] } }, routing: { send: { type: 'body', property: 'url' } } },
+	{ displayName: 'Base64 Content', name: 'base64', type: 'string', required: true, default: '', description: 'File content in base64. From a binary field: {{ $binary.data.data }}.', displayOptions: { show: { resource: ['media'], operation: ['upload'], source: ['base64'] } }, routing: { send: { type: 'body', property: 'base64' } } },
+	{
+		displayName: 'Scope',
+		name: 'scope',
+		type: 'options',
+		options: [
+			{ name: 'This Connection', value: 'connection' },
+			{ name: 'Whole Account', value: 'account' },
+		],
+		default: 'connection',
+		displayOptions: mostrar('media', ['upload']),
+		routing: { send: { type: 'body', property: 'scope' } },
+	},
+	{
+		displayName: 'Type',
+		name: 'type',
+		type: 'options',
+		options: [
+			{ name: 'All', value: '' },
+			{ name: 'Audio', value: 'audio' },
+			{ name: 'Document', value: 'document' },
+			{ name: 'Image', value: 'image' },
+			{ name: 'Video', value: 'video' },
+		],
+		default: '',
+		displayOptions: mostrar('media', ['getAll']),
+		routing: { send: { type: 'body', property: 'type', value: '={{ $value || undefined }}' } },
+	},
+];
+
+camposDeFormulario.push(
+	{ displayName: 'Name', name: 'formName', type: 'string', required: true, default: '', description: 'Up to 80 characters', displayOptions: mostrar('form', ['create']), routing: { send: { type: 'body', property: 'name' } } },
+	{
+		displayName: 'Definition (JSON)',
+		name: 'formDefinition',
+		type: 'json',
+		required: true,
+		default: '{\n  "nome": "Sign up",\n  "categoria": "SIGN_UP",\n  "telas": [{ "titulo": "Data", "botao": "Send", "campos": [{ "chave": "nome", "tipo": "texto", "rotulo": "Name", "obrigatorio": true }] }]\n}',
+		description: 'Screens and fields of the form, as in the ZAPZ API reference',
+		displayOptions: mostrar('form', ['create']),
+		routing: { send: { type: 'body', property: 'definition', value: json('{}') } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'formFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('form', ['create']),
+		options: [
+			{ displayName: 'Message (JSON)', name: 'message', type: 'json', default: '{}', description: 'Text of the message that carries the form', routing: { send: { type: 'body', property: 'message', value: json('{}') } } },
+			{ displayName: 'Valid Hours', name: 'valid_hours', type: 'number', typeOptions: { minValue: 1, maxValue: 168 }, default: 72, description: 'How long a sent form can be answered', routing: { send: { type: 'body', property: 'valid_hours' } } },
+		],
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'formUpdateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('form', ['update']),
+		options: [
+			{ displayName: 'Definition (JSON)', name: 'definition', type: 'json', default: '{}', description: 'Screens and fields of the form', routing: { send: { type: 'body', property: 'definition', value: json('{}') } } },
+			{ displayName: 'Message (JSON)', name: 'message', type: 'json', default: '{}', description: 'Text of the message that carries the form', routing: { send: { type: 'body', property: 'message', value: json('{}') } } },
+			{ displayName: 'Name', name: 'name', type: 'string', default: '', description: 'Up to 80 characters', routing: { send: { type: 'body', property: 'name' } } },
+			{ displayName: 'Valid Hours', name: 'valid_hours', type: 'number', typeOptions: { minValue: 1, maxValue: 168 }, default: 72, description: 'How long a sent form can be answered', routing: { send: { type: 'body', property: 'valid_hours' } } },
+		],
+	},
+);
+
 // ── Support: contacts, labels, quick replies, team, notes, assignment, macros and Pix (API v2 plan 022, phase 2) ──
 
 const conversa = (resource: string, operation: string[]) => numero(resource, operation, 'Phone number of the chat, with country and area code');
@@ -1992,6 +2306,189 @@ const comErroDaApi = (operacoes: INodeProperties): INodeProperties => ({
 	) as INodeProperties['options'],
 });
 
+// ── Batch F (plan 022): cadences, auto replies, AI follow-up, notifications, metrics, backup and ad spend ──
+const numeros = '={{ $value ? String($value).split(",").map((t) => Number(t.trim())).filter((t) => Number.isInteger(t)) : undefined }}';
+const escopo = (resource: string, operation: string[]): INodeProperties => ({
+	displayName: 'Scope',
+	name: 'scope',
+	type: 'options',
+	options: [
+		{ name: 'This Connection', value: 'connection' },
+		{ name: 'Whole Account', value: 'account' },
+	],
+	default: 'connection',
+	description: 'Where the setting is saved. The connection setting wins over the account one.',
+	displayOptions: mostrar(resource, operation),
+	routing: { send: { type: 'body', property: 'scope' } },
+});
+const destino = (resource: string, operation: string[], obrigatorio: boolean): INodeProperties[] => [
+	{ displayName: 'Number', name: 'number', type: 'string', required: obrigatorio, default: '', placeholder: '5511999999999', description: 'Contact phone with country and area code (or use Conversation ID)', displayOptions: mostrar(resource, operation), routing: { send: { type: 'body', property: 'number' } } },
+	{ displayName: 'Conversation ID', name: 'conversation_id', type: 'string', default: '', description: 'Use instead of the number', displayOptions: mostrar(resource, operation), routing: { send: { type: 'body', property: 'conversation_id' } } },
+];
+
+const operacoesDeCadencia: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['cadence'] } },
+	options: [
+		operacao('Enroll', 'enroll', 'Enroll a contact in a cadence', 'cadence/enroll', 'The first step goes out after its delay, through this connection'),
+		operacao('Get', 'get', 'Get a cadence with its steps and enrollments', 'cadence/list'),
+		operacao('Get Many', 'getAll', 'Get many cadences', 'cadence/list', 'Cadences of this connection and of the whole account', 'cadences'),
+		operacao('Unenroll', 'unenroll', 'Remove a contact from a cadence', 'cadence/unenroll'),
+	],
+	default: 'getAll',
+};
+
+const camposDeCadencia: INodeProperties[] = [
+	{
+		displayName: 'Cadence Name or ID',
+		name: 'cadence_id',
+		type: 'options',
+		typeOptions: lista('cadence/list', 'cadences', 'name', 'cadence_id'),
+		required: true,
+		default: '',
+		description: `Cadence of this connection or of the whole account. ${DINAMICA}.`,
+		displayOptions: mostrar('cadence', ['get', 'enroll', 'unenroll']),
+		routing: { send: { type: 'body', property: 'cadence_id' } },
+	},
+	...destino('cadence', ['enroll', 'unenroll'], false),
+];
+
+const operacoesDeRespostaAutomatica: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['autoReply'] } },
+	options: [
+		operacao('Get', 'get', 'Get the auto reply settings', 'autoReply/get', 'The connection setting, or the account one when the connection has none'),
+		operacao('Update', 'update', 'Update the auto reply settings', 'autoReply/update', 'Owner key only'),
+	],
+	default: 'get',
+};
+
+const camposDeRespostaAutomatica: INodeProperties[] = [
+	escopo('autoReply', ['update']),
+	{
+		displayName: 'Settings',
+		name: 'autoReplyFields',
+		type: 'collection',
+		placeholder: 'Add Setting',
+		default: {},
+		displayOptions: mostrar('autoReply', ['update']),
+		options: [
+			{ displayName: 'AI Keeps Answering Out of Hours', name: 'out_of_hours_ai_continues', type: 'boolean', default: true, routing: { send: { type: 'body', property: 'out_of_hours_ai_continues' } } },
+			{ displayName: 'Out of Hours Interval (Minutes)', name: 'out_of_hours_interval_min', type: 'number', typeOptions: { minValue: 5, maxValue: 1440 }, default: 60, description: 'Time between out of hours notices to the same contact', routing: { send: { type: 'body', property: 'out_of_hours_interval_min' } } },
+			{ displayName: 'Out of Hours Reply', name: 'out_of_hours_enabled', type: 'boolean', default: false, routing: { send: { type: 'body', property: 'out_of_hours_enabled' } } },
+			{ displayName: 'Welcome Message', name: 'welcome_enabled', type: 'boolean', default: false, routing: { send: { type: 'body', property: 'welcome_enabled' } } },
+			{ displayName: 'Welcome Text', name: 'welcome_text', type: 'string', typeOptions: { rows: 3 }, default: '', routing: { send: { type: 'body', property: 'welcome_text' } } },
+		],
+	},
+];
+
+const operacoesDeFollowUp: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['followUp'] } },
+	options: [
+		operacao('Dismiss', 'dismiss', 'Remove a conversation from the follow-up queue', 'followUp/dismiss', 'For some days (default 7)'),
+		operacao('Get Queue', 'getQueue', 'Get the conversations that need follow-up', 'followUp/queue', undefined, 'queue'),
+		operacao('Get Settings', 'get', 'Get the AI follow-up settings', 'followUp/get'),
+		operacao('Update Settings', 'update', 'Update the AI follow-up settings', 'followUp/update', 'Owner key only'),
+	],
+	default: 'getQueue',
+};
+
+const camposDeFollowUp: INodeProperties[] = [
+	...destino('followUp', ['dismiss'], false),
+	{ displayName: 'Days', name: 'dismissDays', type: 'number', typeOptions: { minValue: 1, maxValue: 90 }, default: 7, description: 'Days out of the queue', displayOptions: mostrar('followUp', ['dismiss']), routing: { send: { type: 'body', property: 'days' } } },
+	escopo('followUp', ['update']),
+	{
+		displayName: 'Settings',
+		name: 'followUpFields',
+		type: 'collection',
+		placeholder: 'Add Setting',
+		default: {},
+		displayOptions: mostrar('followUp', ['update']),
+		options: [
+			{ displayName: 'Enabled', name: 'enabled', type: 'boolean', default: true, routing: { send: { type: 'body', property: 'enabled' } } },
+			{ displayName: 'Stalled Days', name: 'stalled_days', type: 'number', typeOptions: { minValue: 1, maxValue: 365 }, default: 7, description: 'Days without an answer before entering the queue', routing: { send: { type: 'body', property: 'stalled_days' } } },
+			{ displayName: 'Weekdays', name: 'weekdays', type: 'string', default: '1,2,3,4,5', description: 'Comma-separated days, 1 (Monday) to 7 (Sunday)', routing: { send: { type: 'body', property: 'weekdays', value: numeros } } },
+			{ displayName: 'Window End', name: 'window_end', type: 'string', default: '18:00', placeholder: 'HH:MM', routing: { send: { type: 'body', property: 'window_end' } } },
+			{ displayName: 'Window Start', name: 'window_start', type: 'string', default: '09:00', placeholder: 'HH:MM', routing: { send: { type: 'body', property: 'window_start' } } },
+		],
+	},
+];
+
+const operacoesDeNotificacao: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['notification'] } },
+	options: [
+		operacao('Get Many', 'getAll', 'Get many notifications', 'notifications/list', 'Notifications of the key owner, newest first', 'notifications'),
+		operacao('Mark as Read', 'markRead', 'Mark notifications as read', 'notifications/markRead'),
+	],
+	default: 'getAll',
+};
+
+const camposDeNotificacao: INodeProperties[] = [
+	{ displayName: 'Unread Only', name: 'unread_only', type: 'boolean', default: false, displayOptions: mostrar('notification', ['getAll']), routing: { send: { type: 'body', property: 'unread_only' } } },
+	{ displayName: 'Mark All', name: 'markAll', type: 'boolean', default: false, displayOptions: mostrar('notification', ['markRead']), routing: { send: { type: 'body', property: 'all' } } },
+	{ displayName: 'Notification IDs', name: 'notification_ids', type: 'string', default: '', description: 'Comma-separated IDs (when Mark All is off)', displayOptions: { show: { resource: ['notification'], operation: ['markRead'], markAll: [false] } }, routing: { send: { type: 'body', property: 'notification_ids', value: separado } } },
+];
+
+const operacoesDeMetricas: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['metrics'] } },
+	options: [operacao('Get Overview', 'overview', 'Get the metrics overview', 'metrics/overview', 'New conversations, messages, support sessions and deals of the period')],
+	default: 'overview',
+};
+
+const camposDeMetricas: INodeProperties[] = [
+	{ displayName: 'Days', name: 'metricsDays', type: 'number', typeOptions: { minValue: 1, maxValue: 365 }, default: 30, displayOptions: mostrar('metrics', ['overview']), routing: { send: { type: 'body', property: 'days' } } },
+];
+
+const operacoesDeBackup: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['backup'] } },
+	options: [operacao('Export', 'export', 'Export the connection backup', 'backup/export', 'Same backup as the screen, without secrets. Owner key only.')],
+	default: 'export',
+};
+
+const operacoesDeInvestimento: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['adSpend'] } },
+	options: [
+		operacao('Delete', 'delete', 'Delete an ad spend entry', 'ads/deleteSpend', 'Owner key only'),
+		operacao('Get Many', 'getAll', 'Get many ad spend entries', 'ads/listSpend', 'Spend of this connection by month and origin', 'spend'),
+		operacao('Set', 'set', 'Create or update the spend of a month', 'ads/setSpend', 'Owner key only'),
+	],
+	default: 'getAll',
+};
+
+const camposDeInvestimento: INodeProperties[] = [
+	{ displayName: 'Spend ID', name: 'spend_id', type: 'string', required: true, default: '', displayOptions: mostrar('adSpend', ['delete']), routing: { send: { type: 'body', property: 'spend_id' } } },
+	{ displayName: 'Month', name: 'month', type: 'string', required: true, default: '', placeholder: '2026-11', description: 'Month as YYYY-MM', displayOptions: mostrar('adSpend', ['set']), routing: { send: { type: 'body', property: 'month' } } },
+	{ displayName: 'Month', name: 'filterMonth', type: 'string', default: '', placeholder: '2026-11', description: 'Optional: only this month (YYYY-MM)', displayOptions: mostrar('adSpend', ['getAll']), routing: { send: { type: 'body', property: 'month', value: '={{ $value || undefined }}' } } },
+	{ displayName: 'Origin', name: 'origin', type: 'string', required: true, default: '', placeholder: 'Meta Ads', description: 'Ad channel. Case and accents do not matter.', displayOptions: mostrar('adSpend', ['set']), routing: { send: { type: 'body', property: 'origin' } } },
+	{ displayName: 'Amount', name: 'amount', type: 'number', typeOptions: { minValue: 0, numberPrecision: 2 }, required: true, default: 0, description: 'Amount in BRL', displayOptions: mostrar('adSpend', ['set']), routing: { send: { type: 'body', property: 'amount' } } },
+];
+
 export class Zapz implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'ZAPZ',
@@ -2048,6 +2545,25 @@ export class Zapz implements INodeType {
 			...camposDeMacro,
 			comErroDaApi(operacoesDePix),
 			...camposDePix,
+			comErroDaApi(operacoesDeLink),
+			...camposDeLink,
+			comErroDaApi(operacoesDeProduto),
+			...camposDeProduto,
+			comErroDaApi(operacoesDeMidia),
+			...camposDeMidia,
+			comErroDaApi(operacoesDeCadencia),
+			...camposDeCadencia,
+			comErroDaApi(operacoesDeRespostaAutomatica),
+			...camposDeRespostaAutomatica,
+			comErroDaApi(operacoesDeFollowUp),
+			...camposDeFollowUp,
+			comErroDaApi(operacoesDeNotificacao),
+			...camposDeNotificacao,
+			comErroDaApi(operacoesDeMetricas),
+			...camposDeMetricas,
+			comErroDaApi(operacoesDeBackup),
+			comErroDaApi(operacoesDeInvestimento),
+			...camposDeInvestimento,
 		],
 	};
 }
