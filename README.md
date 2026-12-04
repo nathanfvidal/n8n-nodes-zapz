@@ -127,6 +127,11 @@ The sender number is in `data.from` and the text in `data.message`.
 | Metric | Get Overview | `metrics/overview` |
 | Backup | Export | `backup/export` |
 | Ad Spend | Set, Get Many, Delete | `ads/*` |
+| Training | Get Summary, Mark Error, Dismiss Error, Update Gap | `training/*` |
+| AI Agent | Get Voice, Set Voice Mode, Set Tool Active | `agent/getVoice`, `agent/setVoiceMode`, `agent/setToolActive` |
+| Contact | Get Suggestions, Decide Suggestion | `contacts/suggestions`, `contacts/decideSuggestion` |
+| CSAT | Get Many | `csat/list` |
+| Integration | Get Many, Get Activity | `integrations/list`, `integrations/activity` |
 
 A poll with up to 3 short options arrives as reply buttons; with 4 to 10 options it arrives as a list. The customer's
 choice comes back in the trigger with the ID `poll_0`, `poll_1` and so on, in the order of the options. The official

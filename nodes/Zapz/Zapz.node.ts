@@ -68,9 +68,11 @@ const recursos: INodeProperties = {
 		{ name: 'Cadence', value: 'cadence' },
 		{ name: 'Chat', value: 'chat' },
 		{ name: 'Contact', value: 'contact' },
+		{ name: 'CSAT', value: 'csat' },
 		{ name: 'Deal', value: 'deal' },
 		{ name: 'Follow-Up', value: 'followUp' },
 		{ name: 'Form', value: 'form' },
+		{ name: 'Integration', value: 'integration' },
 		{ name: 'Knowledge Base', value: 'knowledgeBase' },
 		{ name: 'Label', value: 'label' },
 		{ name: 'Link', value: 'link' },
@@ -86,6 +88,7 @@ const recursos: INodeProperties = {
 		{ name: 'Task', value: 'task' },
 		{ name: 'Team', value: 'team' },
 		{ name: 'Template', value: 'template' },
+		{ name: 'Training', value: 'training' },
 		{ name: 'Workflow', value: 'workflow' },
 	],
 	default: 'message',
@@ -847,9 +850,11 @@ const operacoesDeContato: INodeProperties = {
 	options: [
 		operacao('Normalize Number', 'normalize', 'Normalize a phone number', 'chat/checkIsWhatsApp', 'Return the number in the format WhatsApp uses (JID)'),
 		operacao('Create', 'create', 'Create a contact', 'contacts/create', 'Phone keeps only digits; the CPF or CNPJ goes to the protected documents area', 'contact'),
+		operacao('Decide Suggestion', 'decideSuggestion', 'Accept or reject a suggestion of the AI', 'contacts/decideSuggestion', 'Accept writes the value on the contact profile'),
 		operacao('Delete', 'delete', 'Delete a contact', 'contacts/delete', 'Chats are kept'),
 		operacao('Get', 'get', 'Get a contact', 'contacts/get', 'Contact with its chats on this connection', 'contact'),
 		operacao('Get Many', 'getAll', 'Get many contacts', 'contacts/list', undefined, 'contacts'),
+		operacao('Get Suggestions', 'getSuggestions', 'Get the suggestions of the AI for contact profiles', 'contacts/suggestions', 'Pending ones by default', 'suggestions'),
 		operacao('Import', 'import', 'Import contacts', 'contacts/import', 'Up to 500 per call; each row returns created, exists or error'),
 		operacao('Merge', 'merge', 'Merge two contacts', 'contacts/merge', 'Merge a duplicate into the contact that stays', 'contact'),
 		operacao('Update', 'update', 'Update a contact', 'contacts/update', undefined, 'contact'),
@@ -1439,7 +1444,10 @@ const operacoesDeAgente: INodeProperties = {
 		operacao('Get', 'get', 'Get an AI agent', 'agent/get', 'Prompt, model, tools, linked knowledge bases and status', 'agent'),
 		operacao('Get Many', 'getAll', 'Get many AI agents', 'agent/list', 'Active AI agents of this connection and the ones for all connections', 'agents'),
 		operacao('Get Models', 'getModels', 'Get the AI models available', 'agent/listModels', 'AI connections of the account and the models each one offers', 'ai_connections'),
+		operacao('Get Voice', 'getVoice', 'Get the voice of an AI agent', 'agent/getVoice', 'Whether the agent answers in text, in audio or lets the AI decide, and the chosen voice'),
 		operacao('Set Active', 'setActive', 'Turn an AI agent on or off', 'agent/setActive'),
+		operacao('Set Tool Active', 'setToolActive', 'Turn a tool of an AI agent on or off', 'agent/setToolActive', 'The tool ID comes from Get. Published right away unless Publish is off.'),
+		operacao('Set Voice Mode', 'setVoiceMode', 'Change how an AI agent answers', 'agent/setVoiceMode', 'Text, audio or AI decides. Audio needs the voice chosen in the panel. Owner key only.'),
 		operacao('Update', 'update', 'Update an AI agent', 'agent/update', 'Change name, prompt, model or settings. Published right away unless Publish is off (then it stays as a draft).'),
 	],
 	default: 'getAll',
@@ -1473,8 +1481,24 @@ const ligado = (resource: string, description: string): INodeProperties => ({
 });
 
 const camposDeAgente: INodeProperties[] = [
-	escolherAgente('agent', ['get', 'setActive', 'update']),
+	escolherAgente('agent', ['get', 'getVoice', 'setActive', 'setToolActive', 'setVoiceMode', 'update']),
 	ligado('agent', 'Whether the agent answers the chats'),
+	{ displayName: 'Tool ID', name: 'tool_id', type: 'string', required: true, default: '', description: 'ID of the tool (Get lists the tools of the agent)', displayOptions: mostrar('agent', ['setToolActive']), routing: { send: { type: 'body', property: 'tool_id' } } },
+	{ displayName: 'Active', name: 'toolActive', type: 'boolean', required: true, default: true, description: 'Whether the agent can use the tool', displayOptions: mostrar('agent', ['setToolActive']), routing: { send: { type: 'body', property: 'active' } } },
+	{ displayName: 'Publish', name: 'publishTool', type: 'boolean', default: true, description: 'Whether to publish right away. Off keeps the change as a draft.', displayOptions: mostrar('agent', ['setToolActive']), routing: { send: { type: 'body', property: 'publish' } } },
+	{
+		displayName: 'Mode',
+		name: 'voiceMode',
+		type: 'options',
+		options: [
+			{ name: 'AI Decides', value: 'ai_decides' },
+			{ name: 'Always Audio', value: 'audio' },
+			{ name: 'Text Only', value: 'text' },
+		],
+		default: 'text',
+		displayOptions: mostrar('agent', ['setVoiceMode']),
+		routing: { send: { type: 'body', property: 'mode' } },
+	},
 	{
 		displayName: 'Update Fields',
 		name: 'agentFields',
@@ -1896,7 +1920,22 @@ const camposDoContato: INodeProperties[] = [
 	{ displayName: 'Bio', name: 'bio', type: 'string', typeOptions: { rows: 3 }, default: '', routing: { send: { type: 'body', property: 'bio' } } },
 	{ displayName: 'City', name: 'city', type: 'string', default: '', routing: { send: { type: 'body', property: 'city' } } },
 	{ displayName: 'Company Name', name: 'company_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'company_name' } } },
+	{ displayName: 'Complement', name: 'address_complement', type: 'string', default: '', routing: { send: { type: 'body', property: 'address_complement' } } },
 	{ displayName: 'Country', name: 'country', type: 'string', default: '', routing: { send: { type: 'body', property: 'country' } } },
+	{
+		displayName: 'Decision Role',
+		name: 'decision_role',
+		type: 'options',
+		options: [
+			{ name: 'Decision Maker', value: 'decision_maker' },
+			{ name: 'Influencer', value: 'influencer' },
+			{ name: 'User', value: 'user' },
+		],
+		default: 'decision_maker',
+		description: 'Role of the contact in the purchase',
+		routing: { send: { type: 'body', property: 'decision_role' } },
+	},
+	{ displayName: 'District', name: 'address_district', type: 'string', default: '', routing: { send: { type: 'body', property: 'address_district' } } },
 	{ displayName: 'Document (CPF or CNPJ)', name: 'document', type: 'string', default: '', description: 'Stored in the protected documents area', routing: { send: { type: 'body', property: 'document' } } },
 	{ displayName: 'Email', name: 'email', type: 'string', placeholder: 'name@email.com', default: '', routing: { send: { type: 'body', property: 'email' } } },
 	{ displayName: 'Job Title', name: 'job_title', type: 'string', default: '', routing: { send: { type: 'body', property: 'job_title' } } },
@@ -1912,9 +1951,12 @@ const camposDoContato: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'kind' } },
 	},
 	{ displayName: 'Last Name', name: 'last_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'last_name' } } },
+	{ displayName: 'Main Pain', name: 'main_pain', type: 'string', typeOptions: { rows: 2 }, default: '', description: 'Main problem the contact wants solved', routing: { send: { type: 'body', property: 'main_pain' } } },
 	{ displayName: 'Phone', name: 'phone', type: 'string', default: '', placeholder: '5511999999999', description: 'With country and area code', routing: { send: { type: 'body', property: 'phone' } } },
 	{ displayName: 'Postal Code (CEP)', name: 'address_cep', type: 'string', default: '', routing: { send: { type: 'body', property: 'address_cep' } } },
 	{ displayName: 'State', name: 'address_state', type: 'string', default: '', placeholder: 'SP', description: 'Two-letter state code', routing: { send: { type: 'body', property: 'address_state' } } },
+	{ displayName: 'Street', name: 'address_street', type: 'string', default: '', routing: { send: { type: 'body', property: 'address_street' } } },
+	{ displayName: 'Street Number', name: 'address_number', type: 'string', default: '', routing: { send: { type: 'body', property: 'address_number' } } },
 	{ displayName: 'Trade Name', name: 'trade_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'trade_name' } } },
 ];
 
@@ -1951,6 +1993,33 @@ const camposDeContatoNovos: INodeProperties[] = [
 		],
 	},
 	idDe('Contact to Keep', 'keep_id', 'contact', ['merge'], 'ID of the contact that stays'),
+	idDe('Suggestion ID', 'suggestion_id', 'contact', ['decideSuggestion'], 'ID of the suggestion (Get Suggestions lists them)'),
+	{ displayName: 'Accept', name: 'accept', type: 'boolean', required: true, default: true, description: 'Whether to write the suggestion on the contact profile. Off rejects it.', displayOptions: mostrar('contact', ['decideSuggestion']), routing: { send: { type: 'body', property: 'accept' } } },
+	{
+		displayName: 'Filters',
+		name: 'suggestionFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('contact', ['getSuggestions']),
+		options: [
+			{ displayName: 'Contact ID', name: 'contact_id', type: 'string', default: '', routing: { send: { type: 'body', property: 'contact_id' } } },
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 100 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'options',
+				options: [
+					{ name: 'Accepted', value: 'accepted' },
+					{ name: 'All', value: 'all' },
+					{ name: 'Pending', value: 'pending' },
+					{ name: 'Rejected', value: 'rejected' },
+				],
+				default: 'pending',
+				routing: { send: { type: 'body', property: 'status' } },
+			},
+		],
+	},
 	idDe('Contact to Remove', 'remove_id', 'contact', ['merge'], 'ID of the contact merged into the one that stays'),
 	{
 		displayName: 'Contacts (JSON)',
@@ -2489,6 +2558,115 @@ const camposDeInvestimento: INodeProperties[] = [
 	{ displayName: 'Amount', name: 'amount', type: 'number', typeOptions: { minValue: 0, numberPrecision: 2 }, required: true, default: 0, description: 'Amount in BRL', displayOptions: mostrar('adSpend', ['set']), routing: { send: { type: 'body', property: 'amount' } } },
 ];
 
+// ── Batch G (plan 022): AI training, CSAT and integrations ──
+const operacoesDeTreino: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['training'] } },
+	options: [
+		operacao('Dismiss Error', 'dismissError', 'Dismiss an error marked on the AI', 'training/dismissError'),
+		operacao('Get Summary', 'summary', 'Get the AI training summary', 'training/summary', 'Chats handled and solved by the AI per week, open errors and unanswered questions'),
+		operacao('Mark Error', 'markError', 'Mark an answer of the AI as wrong', 'training/markError', 'Same as "The AI got it wrong" in the chat'),
+		operacao('Update Gap', 'updateGap', 'Update an unanswered question', 'training/updateGap', 'Mark it as answered, ignored or open'),
+	],
+	default: 'summary',
+};
+
+const camposDeTreino: INodeProperties[] = [
+	{
+		displayName: 'Filters',
+		name: 'trainingFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('training', ['summary']),
+		options: [
+			{ displayName: 'Agent ID', name: 'agent_id', type: 'string', default: '', routing: { send: { type: 'body', property: 'agent_id' } } },
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 100 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
+			{ displayName: 'Weeks', name: 'weeks', type: 'number', typeOptions: { minValue: 1, maxValue: 26 }, default: 8, routing: { send: { type: 'body', property: 'weeks' } } },
+		],
+	},
+	{ displayName: 'Chat ID', name: 'conversation_id', type: 'string', default: '', description: 'Chat of the wrong answer. Or fill Number.', displayOptions: mostrar('training', ['markError']), routing: { send: { type: 'body', property: 'conversation_id', value: '={{ $value || undefined }}' } } },
+	{ displayName: 'Number', name: 'number', type: 'string', default: '', placeholder: '5511999999999', description: 'Customer number, when Chat ID is empty', displayOptions: mostrar('training', ['markError']), routing: { send: { type: 'body', property: 'number', value: '={{ $value || undefined }}' } } },
+	{ displayName: 'Message ID', name: 'message_id', type: 'string', required: true, default: '', description: 'ID of the answer written by the AI', displayOptions: mostrar('training', ['markError']), routing: { send: { type: 'body', property: 'message_id' } } },
+	{ displayName: 'Expected Answer', name: 'expected', type: 'string', typeOptions: { rows: 3 }, required: true, default: '', description: 'What the AI should have said', displayOptions: mostrar('training', ['markError']), routing: { send: { type: 'body', property: 'expected' } } },
+	idDe('Error ID', 'feedback_id', 'training', ['dismissError'], 'ID of the marked error (Get Summary lists them)'),
+	idDe('Question ID', 'gap_id', 'training', ['updateGap'], 'ID of the unanswered question (Get Summary lists them)'),
+	{
+		displayName: 'Status',
+		name: 'gapStatus',
+		type: 'options',
+		options: [
+			{ name: 'Answered', value: 'answered' },
+			{ name: 'Ignored', value: 'ignored' },
+			{ name: 'Open', value: 'open' },
+		],
+		default: 'answered',
+		displayOptions: mostrar('training', ['updateGap']),
+		routing: { send: { type: 'body', property: 'status' } },
+	},
+];
+
+const operacoesDeCsat: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['csat'] } },
+	options: [
+		operacao('Get Many', 'getAll', 'Get many satisfaction answers', 'csat/list', 'Ratings from 1 to 5 with average and distribution. Owner key only.'),
+	],
+	default: 'getAll',
+};
+
+const camposDeCsat: INodeProperties[] = [
+	{
+		displayName: 'Filters',
+		name: 'csatFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('csat', ['getAll']),
+		options: [
+			{ displayName: 'From', name: 'from', type: 'string', default: '', placeholder: '2026-11-01', description: 'First day (YYYY-MM-DD)', routing: { send: { type: 'body', property: 'from' } } },
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 200 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
+			{ displayName: 'Rating', name: 'rating', type: 'number', typeOptions: { minValue: 1, maxValue: 5 }, default: 5, routing: { send: { type: 'body', property: 'rating' } } },
+			{ displayName: 'To', name: 'to', type: 'string', default: '', placeholder: '2026-11-30', description: 'Last day (YYYY-MM-DD)', routing: { send: { type: 'body', property: 'to' } } },
+		],
+	},
+];
+
+const operacoesDeIntegracao: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['integration'] } },
+	options: [
+		operacao('Get Activity', 'activity', 'Get the activity of an integration', 'integrations/activity', 'Orders and events received, with the result of each one', 'activity'),
+		operacao('Get Many', 'getAll', 'Get many integrations', 'integrations/list', 'Store, checkout and calendar integrations of this connection, without the secret URL', 'integrations'),
+	],
+	default: 'getAll',
+};
+
+const camposDeIntegracao: INodeProperties[] = [
+	idDe('Integration ID', 'integration_id', 'integration', ['activity'], 'ID of the integration (Get Many lists them)'),
+	{
+		displayName: 'Filters',
+		name: 'activityFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('integration', ['activity']),
+		options: [
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 200 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
+			{ displayName: 'Result', name: 'result', type: 'string', default: '', placeholder: 'ok', description: 'Only activities with this exact result', routing: { send: { type: 'body', property: 'result' } } },
+		],
+	},
+];
+
 export class Zapz implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'ZAPZ',
@@ -2564,6 +2742,12 @@ export class Zapz implements INodeType {
 			comErroDaApi(operacoesDeBackup),
 			comErroDaApi(operacoesDeInvestimento),
 			...camposDeInvestimento,
+			comErroDaApi(operacoesDeTreino),
+			...camposDeTreino,
+			comErroDaApi(operacoesDeCsat),
+			...camposDeCsat,
+			comErroDaApi(operacoesDeIntegracao),
+			...camposDeIntegracao,
 		],
 	};
 }

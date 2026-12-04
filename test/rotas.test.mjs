@@ -295,3 +295,49 @@ test('batch F settings send the API fields', () => {
 	const dias = props.find((p) => p.name === 'followUpFields').options.find((o) => o.name === 'weekdays');
 	assert.match(dias.routing.send.value, /Number\(t\.trim\(\)\)/);
 });
+
+// 0.9.0: AI training, agent voice and tools, contact profile and suggestions, CSAT and integrations (plan 022, batch G).
+const rotasDoLoteG = [
+	['training', 'summary', 'training/summary', {}],
+	['training', 'markError', 'training/markError', { conversation_id: 'conversation_id', number: 'number', message_id: 'message_id', expected: 'expected' }],
+	['training', 'dismissError', 'training/dismissError', { feedback_id: 'feedback_id' }],
+	['training', 'updateGap', 'training/updateGap', { gap_id: 'gap_id', gapStatus: 'status' }],
+	['agent', 'getVoice', 'agent/getVoice', { agent_id: 'agent_id' }],
+	['agent', 'setVoiceMode', 'agent/setVoiceMode', { agent_id: 'agent_id', voiceMode: 'mode' }],
+	['agent', 'setToolActive', 'agent/setToolActive', { agent_id: 'agent_id', tool_id: 'tool_id', toolActive: 'active', publishTool: 'publish' }],
+	['contact', 'getSuggestions', 'contacts/suggestions', {}],
+	['contact', 'decideSuggestion', 'contacts/decideSuggestion', { suggestion_id: 'suggestion_id', accept: 'accept' }],
+	['csat', 'getAll', 'csat/list', {}],
+	['integration', 'getAll', 'integrations/list', {}],
+	['integration', 'activity', 'integrations/activity', { integration_id: 'integration_id' }],
+];
+
+for (const [recurso, valor, caminho, campos] of rotasDoLoteG) {
+	test(`${recurso} ${valor} calls POST ${caminho} with the API fields`, () => {
+		const op = operacao(recurso, valor);
+		assert.ok(op, `operation ${valor} missing`);
+		assert.equal(op.routing.request.method, 'POST');
+		assert.ok(op.routing.request.url.includes(`"/${caminho}/"`), op.routing.request.url);
+		for (const [nome, propriedade] of Object.entries(campos)) {
+			assert.equal(campo(nome, recurso, valor)?.routing?.send?.property, propriedade, `${nome} -> ${propriedade}`);
+		}
+	});
+}
+
+test('batch G collections and contact profile send the API fields', () => {
+	const colecao = (nome) => props.find((p) => p.name === nome).options.map((o) => o.routing.send.property).sort();
+	assert.deepEqual(colecao('trainingFilters'), ['agent_id', 'limit', 'weeks']);
+	assert.deepEqual(colecao('suggestionFilters'), ['contact_id', 'limit', 'status']);
+	assert.deepEqual(colecao('csatFilters'), ['from', 'limit', 'rating', 'to']);
+	assert.deepEqual(colecao('activityFilters'), ['limit', 'result']);
+	for (const nome of ['contactFields', 'contactUpdate']) {
+		const nomes = colecao(nome);
+		for (const f of ['decision_role', 'main_pain', 'address_street', 'address_number', 'address_complement', 'address_district']) assert.ok(nomes.includes(f), `${nome} ${f}`);
+	}
+	const papel = props.find((p) => p.name === 'contactFields').options.find((o) => o.name === 'decision_role').options.map((o) => o.value).sort();
+	assert.deepEqual(papel, ['decision_maker', 'influencer', 'user']);
+	const modos = props.find((p) => p.name === 'voiceMode').options.map((o) => o.value).sort();
+	assert.deepEqual(modos, ['ai_decides', 'audio', 'text']);
+	const situacoes = props.find((p) => p.name === 'gapStatus').options.map((o) => o.value).sort();
+	assert.deepEqual(situacoes, ['answered', 'ignored', 'open']);
+});

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+- New resource Training: AI training summary per week, mark a wrong AI answer, dismiss a marked error and update an
+  unanswered question.
+- AI Agent: get the voice, change the voice mode (text, audio or AI decides) and turn a tool of the agent on or off.
+- Contact: profile fields (decision role, main pain, street, number, complement, district), AI suggestions for the
+  profile and accept or reject a suggestion.
+- New resources CSAT (satisfaction answers with average and distribution) and Integration (integrations and their
+  activity, without the secret URL).
+
 ## 0.8.0
 
 - New resources Link, Product and Media: campaign and redirect links (create, update, delete, list, clicks), catalog
