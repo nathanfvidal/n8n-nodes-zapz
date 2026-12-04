@@ -75,10 +75,33 @@ The sender number is in `data.from` and the text in `data.message`.
 | Label | Update | `label/updateLabels` |
 | Label | Get Many | `label/getLabels` |
 | Template | Get Many | `business/getTemplates` |
+| Deal | Create | `crm/createDeal` |
+| Deal | Get | `crm/getDeal` |
+| Deal | Get Many | `crm/listDeals` |
+| Deal | Update | `crm/updateDeal` |
+| Deal | Move | `crm/moveDeal` |
+| Deal | Get Stages | `crm/listStages` |
+| Deal | Get Report | `crm/report` |
+| Task | Create | `crm/createTask` |
+| Task | Update | `crm/updateTask` |
+| Task | Get Many | `crm/listTasks` |
+| Task | Delete | `crm/deleteTask` |
+| Appointment | Get Free Slots | `agenda/availableSlots` |
+| Appointment | Create | `agenda/create` |
+| Appointment | Reschedule | `agenda/reschedule` |
+| Appointment | Cancel | `agenda/cancel` |
+| Appointment | Set Attendance | `agenda/attendance` |
+| Appointment | Get Many | `agenda/listAppointments` |
+| AI Agent | Get Many | `agent/list` |
 
 A poll with up to 3 short options arrives as reply buttons; with 4 to 10 options it arrives as a list. The customer's
 choice comes back in the trigger with the ID `poll_0`, `poll_1` and so on, in the order of the options. The official
 WhatsApp Business API does not delete sent messages, so Delete answers with an error on those connections.
+
+Every send operation has Reply Handling: pick the AI agent of the connection from a list (filled by `agent/list`) or
+send the reply to the team. Stages, calendars and service types are also picked from lists. Moving a deal to a won or
+lost stage closes it; a lost reason is one of the reasons used in the ZAPZ CRM. Dates and times of appointments need a
+time zone (for example `2026-12-10T08:00:00-03:00`); a taken time fails with the next free times in the error.
 
 The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
 n8n AI agent.

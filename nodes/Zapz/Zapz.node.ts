@@ -3,6 +3,7 @@ import type {
 	IN8nHttpFullResponse,
 	INodeExecutionData,
 	INodeProperties,
+	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
 	JsonObject,
@@ -36,15 +37,75 @@ const recursos: INodeProperties = {
 	type: 'options',
 	noDataExpression: true,
 	options: [
+		{ name: 'AI Agent', value: 'agent' },
+		{ name: 'Appointment', value: 'appointment' },
 		{ name: 'Chat', value: 'chat' },
 		{ name: 'Contact', value: 'contact' },
+		{ name: 'Deal', value: 'deal' },
 		{ name: 'Form', value: 'form' },
 		{ name: 'Label', value: 'label' },
 		{ name: 'Message', value: 'message' },
+		{ name: 'Task', value: 'task' },
 		{ name: 'Template', value: 'template' },
 	],
 	default: 'message',
 };
+
+// Dropdown filled from the API (declarative loadOptions): POST to the route, take the list property, map name and id.
+const lista = (caminho: string, propriedade: string, nome: string, valor: string): INodeProperties['typeOptions'] => ({
+	loadOptions: {
+		routing: {
+			request: { method: 'POST' as const, url: rota(caminho) },
+			output: {
+				postReceive: [
+					{ type: 'rootProperty' as const, properties: { property: propriedade } },
+					{ type: 'setKeyValue' as const, properties: { name: `={{$responseItem.${nome}}}`, value: `={{$responseItem.${valor}}}` } },
+					{ type: 'sort' as const, properties: { key: 'name' } },
+				],
+			},
+		},
+	},
+});
+
+const DINAMICA = 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>';
+
+// Who answers the customer reply: an AI agent of this connection (agent/list) or the team. Valid on every send operation.
+const campoDoAgente: INodeProperties = {
+	displayName: 'Agent Name or ID',
+	name: 'agent_id',
+	type: 'options',
+	typeOptions: lista('agent/list', 'agents', 'name', 'agent_id'),
+	default: '',
+	description: `AI agent that answers the reply. ${DINAMICA}.`,
+	routing: { send: { type: 'body', property: 'agent_id' } },
+};
+
+const campoDoModo: INodeProperties = {
+	displayName: 'Reply Mode',
+	name: 'reply_mode',
+	type: 'options',
+	options: [
+		{ name: 'AI Agent', value: 'agent' },
+		{ name: 'Team', value: 'team' },
+	],
+	default: 'agent',
+	description: 'Who handles the customer reply',
+	routing: { send: { type: 'body', property: 'reply_mode' } },
+};
+
+const quemResponde: INodeProperties = {
+	displayName: 'Reply Handling',
+	name: 'replyFields',
+	type: 'collection',
+	placeholder: 'Add Field',
+	default: {},
+	description: 'Who answers when the customer replies. Without it, a new chat follows the connection setup.',
+	displayOptions: mostrar('message', ['sendMedia', 'sendTemplate', 'sendButtons', 'sendList', 'sendPoll', 'sendLocation', 'sendContact', 'sendCtaUrl']),
+	options: [campoDoAgente, campoDoModo],
+};
+
+// JSON parameter sent as an object (accepts text or an object from an expression).
+const json = (vazio: string) => `={{ typeof $value === "string" ? JSON.parse($value || "${vazio}") : $value }}`;
 
 const operacoesDeMensagem: INodeProperties = {
 	displayName: 'Operation',
@@ -174,14 +235,7 @@ const camposDeMensagem: INodeProperties[] = [
 		default: {},
 		displayOptions: mostrar('message', ['sendText']),
 		options: [
-			{
-				displayName: 'Agent ID',
-				name: 'agent_id',
-				type: 'string',
-				default: '',
-				description: 'AI agent that answers the reply. Must be an active agent of this connection.',
-				routing: { send: { type: 'body', property: 'agent_id' } },
-			},
+			campoDoAgente,
 			{
 				displayName: 'Delay (Ms)',
 				name: 'delay',
@@ -675,6 +729,7 @@ const camposDeMensagem: INodeProperties[] = [
 			},
 		],
 	},
+	quemResponde,
 ];
 
 const operacoesDeConversa: INodeProperties = {
@@ -913,6 +968,419 @@ const camposDeEtiqueta: INodeProperties[] = [
 	},
 ];
 
+// ── CRM: deals, pipeline stages and tasks of this connection (crm/* routes) ──
+
+const operacao = (name: string, value: string, action: string, caminho: string, description?: string, raiz?: string): INodePropertyOptions => ({
+	name,
+	value,
+	action,
+	...(description ? { description } : {}),
+	routing: {
+		request: { method: 'POST' as const, url: rota(caminho) },
+		...(raiz ? { output: { postReceive: [{ type: 'rootProperty' as const, properties: { property: raiz } }] } } : {}),
+	},
+});
+
+const idDe = (displayName: string, name: string, resource: string, operation: string[], description: string): INodeProperties => ({
+	displayName,
+	name,
+	type: 'string',
+	required: true,
+	default: '',
+	description,
+	displayOptions: mostrar(resource, operation),
+	routing: { send: { type: 'body', property: name } },
+});
+
+const MOTIVOS_DE_PERDA = ['Preço', 'Escolheu um concorrente', 'Parou de responder', 'Sem interesse agora', 'Fora do perfil', 'Sem orçamento', 'Outro'];
+const NOMES_DOS_MOTIVOS = ['Price', 'Chose a Competitor', 'Stopped Replying', 'Not Interested Now', 'Not a Fit', 'No Budget', 'Other'];
+
+const operacoesDeNegocio: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['deal'] } },
+	options: [
+		operacao('Create', 'create', 'Create a deal', 'crm/createDeal', 'Create a deal in the pipeline of this connection. A chat with the same number is linked.', 'deal'),
+		operacao('Get', 'get', 'Get a deal', 'crm/getDeal', 'Get a deal with its stage history and tasks', 'deal'),
+		operacao('Get Many', 'getAll', 'Get many deals', 'crm/listDeals', 'List deals, newest first', 'deals'),
+		operacao('Get Report', 'report', 'Get the pipeline report', 'crm/report', 'Won, lost, win rate, average ticket and deals per stage and source', 'report'),
+		operacao('Get Stages', 'getStages', 'Get the pipeline stages', 'crm/listStages', 'List the pipeline stages of this connection, in board order', 'stages'),
+		operacao('Move', 'move', 'Move a deal to another stage', 'crm/moveDeal', 'Move to another stage. A won or lost stage closes the deal; an open stage reopens it.', 'deal'),
+		operacao('Update', 'update', 'Update a deal', 'crm/updateDeal', 'Change value, contact, notes, close date or custom fields', 'deal'),
+	],
+	default: 'create',
+};
+
+const etapa = (obrigatoria: boolean): INodeProperties => ({
+	displayName: 'Stage Name or ID',
+	name: 'stage_id',
+	type: 'options',
+	typeOptions: lista('crm/listStages', 'stages', 'name', 'stage_id'),
+	required: obrigatoria,
+	default: '',
+	description: DINAMICA,
+	routing: { send: { type: 'body', property: 'stage_id' } },
+});
+
+const camposDoNegocio = (edicao: boolean): INodeProperties[] => [
+	{ displayName: 'Contact Name', name: 'contact_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'contact_name' } } },
+	{ displayName: 'Custom Fields (JSON)', name: 'custom_fields', type: 'json', default: '{}', description: edicao ? 'Custom fields as key and value. Fields sent are merged; a null value removes the field.' : 'Custom fields as key and value.', routing: { send: { type: 'body', property: 'custom_fields', value: json('{}') } } },
+	{ displayName: 'Expected Close Date', name: 'expected_close_date', type: 'string', default: '', placeholder: '2026-12-31', description: 'Date as YYYY-MM-DD', routing: { send: { type: 'body', property: 'expected_close_date' } } },
+	{ displayName: 'Notes', name: 'notes', type: 'string', typeOptions: { rows: 3 }, default: '', routing: { send: { type: 'body', property: 'notes' } } },
+	{ displayName: 'Value', name: 'value', type: 'number', typeOptions: { minValue: 0, numberPrecision: 2 }, default: 0, routing: { send: { type: 'body', property: 'value' } } },
+];
+
+const camposDeNegocio: INodeProperties[] = [
+	{
+		displayName: 'Contact Phone',
+		name: 'contact_phone',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: '5511999999999',
+		description: 'Phone number with country and area code',
+		displayOptions: mostrar('deal', ['create']),
+		routing: { send: { type: 'body', property: 'contact_phone' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'dealFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('deal', ['create']),
+		options: [...camposDoNegocio(false), etapa(false)],
+	},
+	idDe('Deal ID', 'deal_id', 'deal', ['get', 'update', 'move'], 'ID of the deal (Get Many lists them)'),
+	{
+		displayName: 'Update Fields',
+		name: 'dealUpdate',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('deal', ['update']),
+		options: [
+			...camposDoNegocio(true),
+			{ displayName: 'Contact Phone', name: 'contact_phone', type: 'string', default: '', routing: { send: { type: 'body', property: 'contact_phone' } } },
+		],
+	},
+	{ ...etapa(true), displayOptions: mostrar('deal', ['move']) },
+	{
+		displayName: 'Additional Fields',
+		name: 'moveFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('deal', ['move']),
+		options: [
+			{
+				displayName: 'Lost Reason',
+				name: 'lost_reason',
+				type: 'options',
+				options: MOTIVOS_DE_PERDA.map((value, i) => ({ name: NOMES_DOS_MOTIVOS[i], value })),
+				default: 'Outro',
+				description: 'Only when moving to a lost stage',
+				routing: { send: { type: 'body', property: 'lost_reason' } },
+			},
+			{ displayName: 'Lost Reason Detail', name: 'lost_reason_detail', type: 'string', default: '', routing: { send: { type: 'body', property: 'lost_reason_detail' } } },
+		],
+	},
+	{
+		displayName: 'Filters',
+		name: 'dealFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('deal', ['getAll']),
+		options: [
+			{ displayName: 'Search', name: 'busca', type: 'string', default: '', description: 'Part of the contact name or phone number', routing: { send: { type: 'body', property: 'busca' } } },
+			{
+				displayName: 'Situation',
+				name: 'situacao',
+				type: 'options',
+				options: [
+					{ name: 'Open', value: 'aberto' },
+					{ name: 'Won', value: 'ganho' },
+					{ name: 'Lost', value: 'perdido' },
+				],
+				default: 'aberto',
+				routing: { send: { type: 'body', property: 'situacao' } },
+			},
+			etapa(false),
+		],
+	},
+	{
+		displayName: 'Limit',
+		name: 'limit',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: 500 },
+		default: 50,
+		description: 'Max number of results to return',
+		displayOptions: mostrar('deal', ['getAll']),
+		routing: { send: { type: 'body', property: 'limit' } },
+	},
+	{
+		displayName: 'Days',
+		name: 'days',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: 365 },
+		default: 30,
+		description: 'Report period in days',
+		displayOptions: mostrar('deal', ['report']),
+		routing: { send: { type: 'body', property: 'days' } },
+	},
+];
+
+const operacoesDeTarefa: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['task'] } },
+	options: [
+		operacao('Create', 'create', 'Create a task', 'crm/createTask', 'Create a task, alone or linked to a deal', 'task'),
+		operacao('Delete', 'delete', 'Delete a task', 'crm/deleteTask', 'Delete a task. Only the account owner key can delete.'),
+		operacao('Get Many', 'getAll', 'Get many tasks', 'crm/listTasks', undefined, 'tasks'),
+		operacao('Update', 'update', 'Update or complete a task', 'crm/updateTask', 'Change a task. Status Done records when it was completed.', 'task'),
+	],
+	default: 'create',
+};
+
+const prioridade: INodeProperties = {
+	displayName: 'Priority',
+	name: 'priority',
+	type: 'options',
+	options: [
+		{ name: 'Low', value: 'baixa' },
+		{ name: 'Medium', value: 'media' },
+		{ name: 'High', value: 'alta' },
+	],
+	default: 'media',
+	routing: { send: { type: 'body', property: 'priority' } },
+};
+
+const situacaoDaTarefa: INodeProperties = {
+	displayName: 'Status',
+	name: 'status',
+	type: 'options',
+	options: [
+		{ name: 'Open', value: 'aberta' },
+		{ name: 'In Progress', value: 'em_andamento' },
+		{ name: 'Done', value: 'concluida' },
+	],
+	default: 'concluida',
+	routing: { send: { type: 'body', property: 'status' } },
+};
+
+const camposDaTarefa: INodeProperties[] = [
+	{ displayName: 'Description', name: 'description', type: 'string', typeOptions: { rows: 3 }, default: '', routing: { send: { type: 'body', property: 'description' } } },
+	{ displayName: 'Due Date', name: 'due_date', type: 'string', default: '', placeholder: '2026-12-20', description: 'YYYY-MM-DD (noon in Brazil time) or a date and time with time zone', routing: { send: { type: 'body', property: 'due_date' } } },
+	prioridade,
+];
+
+const camposDeTarefa: INodeProperties[] = [
+	{
+		displayName: 'Title',
+		name: 'title',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: mostrar('task', ['create']),
+		routing: { send: { type: 'body', property: 'title' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'taskFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('task', ['create']),
+		options: [
+			{ displayName: 'Deal ID', name: 'deal_id', type: 'string', default: '', description: 'Deal of the task', routing: { send: { type: 'body', property: 'deal_id' } } },
+			...camposDaTarefa,
+		],
+	},
+	idDe('Task ID', 'task_id', 'task', ['update', 'delete'], 'ID of the task (Get Many lists them)'),
+	{
+		displayName: 'Update Fields',
+		name: 'taskUpdate',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('task', ['update']),
+		options: [
+			...camposDaTarefa,
+			situacaoDaTarefa,
+			{ displayName: 'Title', name: 'title', type: 'string', default: '', routing: { send: { type: 'body', property: 'title' } } },
+		],
+	},
+	{
+		displayName: 'Filters',
+		name: 'taskFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('task', ['getAll']),
+		options: [
+			{ displayName: 'Deal ID', name: 'deal_id', type: 'string', default: '', routing: { send: { type: 'body', property: 'deal_id' } } },
+			{ ...situacaoDaTarefa, default: 'aberta' },
+		],
+	},
+];
+
+// ── Agenda: appointments, free slots, calendars and service types (agenda/* routes) ──
+
+const operacoesDeCompromisso: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['appointment'] } },
+	options: [
+		operacao('Cancel', 'cancel', 'Cancel an appointment', 'agenda/cancel', undefined, 'appointment'),
+		operacao('Create', 'create', 'Book an appointment', 'agenda/create', 'Book a time for a contact. A taken time fails with the next free times in the error.', 'appointment'),
+		operacao('Get Free Slots', 'slots', 'Get free time slots', 'agenda/availableSlots', 'Next free times, following working hours and booked appointments', 'slots'),
+		operacao('Get Many', 'getAll', 'Get many appointments', 'agenda/listAppointments', 'Appointments in a period (next 30 days by default, up to 93)', 'appointments'),
+		operacao('Reschedule', 'reschedule', 'Reschedule an appointment', 'agenda/reschedule', undefined, 'appointment'),
+		operacao('Set Attendance', 'attendance', 'Set the attendance of an appointment', 'agenda/attendance', undefined, 'appointment'),
+	],
+	default: 'slots',
+};
+
+const agenda: INodeProperties = {
+	displayName: 'Calendar Name or ID',
+	name: 'agenda_id',
+	type: 'options',
+	typeOptions: lista('agenda/listAgendas', 'agendas', 'name', 'agenda_id'),
+	default: '',
+	description: `Required when the account has more than one calendar. ${DINAMICA}.`,
+	routing: { send: { type: 'body', property: 'agenda_id' } },
+};
+
+const tipo: INodeProperties = {
+	displayName: 'Service Type Name or ID',
+	name: 'tipo_id',
+	type: 'options',
+	typeOptions: lista('agenda/listTypes', 'types', 'name', 'type_id'),
+	default: '',
+	description: `Sets the duration. ${DINAMICA}.`,
+	routing: { send: { type: 'body', property: 'tipo_id' } },
+};
+
+const inicio = (operation: string[], displayName: string): INodeProperties => ({
+	displayName,
+	name: 'starts_at',
+	type: 'string',
+	required: true,
+	default: '',
+	placeholder: '2026-12-10T08:00:00-03:00',
+	description: 'Date and time with time zone (ISO 8601). Without a time zone it is refused.',
+	displayOptions: mostrar('appointment', operation),
+	routing: { send: { type: 'body', property: 'starts_at' } },
+});
+
+const camposDeCompromisso: INodeProperties[] = [
+	numero('appointment', ['create'], 'Contact phone number with country and area code'),
+	inicio(['create'], 'Start'),
+	{
+		displayName: 'Additional Fields',
+		name: 'appointmentFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('appointment', ['create']),
+		options: [
+			agenda,
+			{ displayName: 'Contact Name', name: 'contact_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'contact_name' } } },
+			{ displayName: 'Deal ID', name: 'deal_id', type: 'string', default: '', description: 'CRM deal linked to the appointment', routing: { send: { type: 'body', property: 'deal_id' } } },
+			{ displayName: 'Duration (Minutes)', name: 'duration_min', type: 'number', typeOptions: { minValue: 5, maxValue: 480 }, default: 30, description: 'When there is no service type', routing: { send: { type: 'body', property: 'duration_min' } } },
+			{ displayName: 'Notes', name: 'notes', type: 'string', typeOptions: { rows: 3 }, default: '', routing: { send: { type: 'body', property: 'notes' } } },
+			tipo,
+			{ displayName: 'Title', name: 'title', type: 'string', default: '', description: 'Defaults to the service type name', routing: { send: { type: 'body', property: 'title' } } },
+		],
+	},
+	idDe('Appointment ID', 'appointment_id', 'appointment', ['cancel', 'reschedule', 'attendance'], 'ID of the appointment (Get Many lists them)'),
+	inicio(['reschedule'], 'New Start'),
+	{
+		displayName: 'Attendance',
+		name: 'presenca',
+		type: 'options',
+		required: true,
+		options: [
+			{ name: 'Pending', value: 'pendente' },
+			{ name: 'Confirmed', value: 'confirmada' },
+			{ name: 'Wants to Reschedule', value: 'remarcar' },
+			{ name: 'No Show', value: 'faltou' },
+		],
+		default: 'confirmada',
+		displayOptions: mostrar('appointment', ['attendance']),
+		routing: { send: { type: 'body', property: 'presenca' } },
+	},
+	{
+		displayName: 'Filters',
+		name: 'slotFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('appointment', ['slots']),
+		options: [
+			agenda,
+			{ displayName: 'From', name: 'from', type: 'string', default: '', placeholder: '2026-12-10T08:00:00-03:00', description: 'Search from this date and time, with time zone. Defaults to now.', routing: { send: { type: 'body', property: 'from' } } },
+			tipo,
+		],
+	},
+	{
+		displayName: 'Number of Slots',
+		name: 'slotCount',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: 30 },
+		default: 10,
+		description: 'How many free times to return, up to 30',
+		displayOptions: mostrar('appointment', ['slots']),
+		routing: { send: { type: 'body', property: 'limit' } },
+	},
+	{
+		displayName: 'Filters',
+		name: 'appointmentFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('appointment', ['getAll']),
+		options: [
+			agenda,
+			{ displayName: 'From', name: 'from', type: 'string', default: '', placeholder: '2026-12-01T00:00:00-03:00', description: 'Start of the period, with time zone', routing: { send: { type: 'body', property: 'from' } } },
+			{ displayName: 'Phone Number', name: 'number', type: 'string', default: '', routing: { send: { type: 'body', property: 'number' } } },
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'options',
+				options: [
+					{ name: 'Booked', value: 'agendado' },
+					{ name: 'Canceled', value: 'cancelado' },
+					{ name: 'Done', value: 'concluido' },
+				],
+				default: 'agendado',
+				routing: { send: { type: 'body', property: 'status' } },
+			},
+			{ displayName: 'To', name: 'to', type: 'string', default: '', placeholder: '2026-12-31T23:59:59-03:00', description: 'End of the period, with time zone', routing: { send: { type: 'body', property: 'to' } } },
+		],
+	},
+];
+
+const operacoesDeAgente: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['agent'] } },
+	options: [
+		operacao('Get Many', 'getAll', 'Get many AI agents', 'agent/list', 'Active AI agents of this connection and the ones for all connections', 'agents'),
+	],
+	default: 'getAll',
+};
+
 // The node receives error responses itself (ignoreHttpStatusErrors) so the ZAPZ API explanation reaches the person or
 // the AI agent using it. Without this, n8n replaced it with a generic text on 4xx (bug seen on n8n 3.4.3, 2026-12-04).
 async function erroDaApi(
@@ -981,6 +1449,13 @@ export class Zapz implements INodeType {
 			comErroDaApi(operacoesDeEtiqueta),
 			...camposDeEtiqueta,
 			comErroDaApi(operacoesDeModelo),
+			comErroDaApi(operacoesDeNegocio),
+			...camposDeNegocio,
+			comErroDaApi(operacoesDeTarefa),
+			...camposDeTarefa,
+			comErroDaApi(operacoesDeCompromisso),
+			...camposDeCompromisso,
+			comErroDaApi(operacoesDeAgente),
 		],
 	};
 }

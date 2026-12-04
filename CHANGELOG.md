@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- New resources Deal, Task, Appointment and AI Agent: create, update and move deals (won, lost with reason, reopen),
+  pipeline stages and report; tasks; free time slots, booking, rescheduling, canceling and attendance of appointments;
+  list of AI agents of the connection.
+- Reply Handling (AI agent from a list, or the team) on every send operation, not only Send Text. The Agent ID field of
+  Send Text is now a list filled by the API; IDs set before keep working.
+
 ## 0.4.0
 
 - New Message operations: Send List, Send Poll, Send Location, Send Contact, Send Link Button, React, Get Many (chat
