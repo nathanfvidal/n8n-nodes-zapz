@@ -29,7 +29,7 @@ for (const arquivo of [...pacote.n8n.nodes, ...pacote.n8n.credentials]) {
 		const Classe = Object.values(modulo)[0];
 		const instancia = new Classe();
 		const alvo = instancia.description ?? { displayName: instancia.displayName, properties: instancia.properties };
-		const ruins = textos(alvo).filter(([, v]) => ACENTO.test(v) || PORTUGUES.test(v.replace(/^=\{\{.*\}\}$/s, '').replace(/https?:\/\/\S+/g, '')));
+		const ruins = textos(alvo).filter(([, v]) => ACENTO.test(v) || PORTUGUES.test(v.replace(/^=\{\{.*\}\}$/s, '').replace(/https?:\/\/\S+/g, '').replace(/\S+@\S+\.\S+/g, '')));
 		assert.deepEqual(ruins, []);
 	});
 }

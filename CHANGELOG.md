@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Contact: create, get, list, update, delete, merge and import contacts; the CPF or CNPJ goes to the protected area.
+- Label: create, rename and delete labels.
+- Chat: assign to a team member, unassign, transfer to a team, set priority and end support.
+- New resources Quick Reply, Team, Note, Macro and Pix Charge.
+
 ## 0.5.0
 
 - New resources Deal, Task, Appointment and AI Agent: create, update and move deals (won, lost with reason, reopen),

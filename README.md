@@ -68,12 +68,27 @@ The sender number is in `data.from` and the text in `data.message`.
 | Chat | Send Typing | `chat/sendPresence` |
 | Chat | Toggle AI Agent | `chat/toggleBot` |
 | Chat | Mark as Read | `chat/markMessageAsRead` |
+| Chat | Assign | `chat/assign` |
+| Chat | Unassign | `chat/assign` |
+| Chat | Transfer to Team | `chat/transfer` |
+| Chat | Set Priority | `chat/setPriority` |
+| Chat | End Support | `chat/endSupport` |
 | Contact | Normalize Number | `chat/checkIsWhatsApp` |
+| Contact | Create | `contacts/create` |
+| Contact | Get | `contacts/get` |
+| Contact | Get Many | `contacts/list` |
+| Contact | Update | `contacts/update` |
+| Contact | Delete | `contacts/delete` |
+| Contact | Merge | `contacts/merge` |
+| Contact | Import | `contacts/import` |
 | Form | Send | `forms/send` |
 | Form | Get Many | `forms/list` |
 | Form | Get Responses | `forms/responses` |
 | Label | Update | `label/updateLabels` |
 | Label | Get Many | `label/getLabels` |
+| Label | Create | `tags/create` |
+| Label | Rename | `tags/update` |
+| Label | Delete | `tags/delete` |
 | Template | Get Many | `business/getTemplates` |
 | Deal | Create | `crm/createDeal` |
 | Deal | Get | `crm/getDeal` |
@@ -93,6 +108,11 @@ The sender number is in `data.from` and the text in `data.message`.
 | Appointment | Set Attendance | `agenda/attendance` |
 | Appointment | Get Many | `agenda/listAppointments` |
 | AI Agent | Get Many | `agent/list` |
+| Quick Reply | Create, Get Many, Update, Delete | `quickReplies/*` |
+| Team | Get Members, Get Teams | `team/list` |
+| Note | Create, Get Many | `notes/create`, `notes/list` |
+| Macro | Get Many, Run | `macros/list`, `macros/run` |
+| Pix Charge | Create, Get Many, Mark as Paid, Cancel | `pix/charge`, `pix/list`, `pix/markPaid`, `pix/cancel` |
 
 A poll with up to 3 short options arrives as reply buttons; with 4 to 10 options it arrives as a list. The customer's
 choice comes back in the trigger with the ID `poll_0`, `poll_1` and so on, in the order of the options. The official
@@ -102,6 +122,11 @@ Every send operation has Reply Handling: pick the AI agent of the connection fro
 send the reply to the team. Stages, calendars and service types are also picked from lists. Moving a deal to a won or
 lost stage closes it; a lost reason is one of the reasons used in the ZAPZ CRM. Dates and times of appointments need a
 time zone (for example `2026-12-10T08:00:00-03:00`); a taken time fails with the next free times in the error.
+
+Assign greets the customer as the inbox does and End Support sends the goodbye (and the satisfaction survey if
+asked), then hands the chat back to the AI agent. Team members, teams, labels, quick replies and macros are picked from
+lists. A Pix charge sends the customer the QR code and the copy and paste code; it needs the Pix key set in ZAPZ and the
+24-hour window open. Use an Idempotency Key to repeat a charge request without charging twice.
 
 The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
 n8n AI agent.

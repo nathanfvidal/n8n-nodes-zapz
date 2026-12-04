@@ -1,5 +1,6 @@
 import type {
 	IExecuteSingleFunctions,
+	IHttpRequestOptions,
 	IN8nHttpFullResponse,
 	INodeExecutionData,
 	INodeProperties,
@@ -31,6 +32,28 @@ const numero = (resource: string, operation: string[], descricao: string): INode
 	routing: { send: { type: 'body', property: 'number' } },
 });
 
+const operacao = (name: string, value: string, action: string, caminho: string, description?: string, raiz?: string): INodePropertyOptions => ({
+	name,
+	value,
+	action,
+	...(description ? { description } : {}),
+	routing: {
+		request: { method: 'POST' as const, url: rota(caminho) },
+		...(raiz ? { output: { postReceive: [{ type: 'rootProperty' as const, properties: { property: raiz } }] } } : {}),
+	},
+});
+
+const idDe = (displayName: string, name: string, resource: string, operation: string[], description: string): INodeProperties => ({
+	displayName,
+	name,
+	type: 'string',
+	required: true,
+	default: '',
+	description,
+	displayOptions: mostrar(resource, operation),
+	routing: { send: { type: 'body', property: name } },
+});
+
 const recursos: INodeProperties = {
 	displayName: 'Resource',
 	name: 'resource',
@@ -44,8 +67,13 @@ const recursos: INodeProperties = {
 		{ name: 'Deal', value: 'deal' },
 		{ name: 'Form', value: 'form' },
 		{ name: 'Label', value: 'label' },
+		{ name: 'Macro', value: 'macro' },
 		{ name: 'Message', value: 'message' },
+		{ name: 'Note', value: 'note' },
+		{ name: 'Pix Charge', value: 'pixCharge' },
+		{ name: 'Quick Reply', value: 'quickReply' },
 		{ name: 'Task', value: 'task' },
+		{ name: 'Team', value: 'team' },
 		{ name: 'Template', value: 'template' },
 	],
 	default: 'message',
@@ -739,25 +767,14 @@ const operacoesDeConversa: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['chat'] } },
 	options: [
-		{
-			name: 'Send Typing',
-			value: 'sendPresence',
-			action: 'Show typing in a chat',
-			description: 'Show "typing..." to the contact. The official API only shows typing, and only after a message from the contact.',
-			routing: { request: { method: 'POST', url: rota('chat/sendPresence') } },
-		},
-		{
-			name: 'Toggle AI Agent',
-			value: 'toggleBot',
-			action: 'Turn the AI agent on or off in a chat',
-			routing: { request: { method: 'POST', url: rota('chat/toggleBot') } },
-		},
-		{
-			name: 'Mark as Read',
-			value: 'markAsRead',
-			action: 'Mark a message as read',
-			routing: { request: { method: 'POST', url: rota('chat/markMessageAsRead') } },
-		},
+		operacao('Send Typing', 'sendPresence', 'Show typing in a chat', 'chat/sendPresence', 'Show "typing..." to the contact. The official API only shows typing, and only after a message from the contact.'),
+		operacao('Toggle AI Agent', 'toggleBot', 'Turn the AI agent on or off in a chat', 'chat/toggleBot'),
+		operacao('Mark as Read', 'markAsRead', 'Mark a message as read', 'chat/markMessageAsRead'),
+		operacao('Assign', 'assign', 'Assign a chat to a team member', 'chat/assign', 'Hand the chat to a person, who greets the customer as in the inbox', 'conversation'),
+		operacao('End Support', 'endSupport', 'End the human support of a chat', 'chat/endSupport', 'Send the goodbye (and the satisfaction survey if asked) and hand the chat back to the AI agent', 'conversation'),
+		operacao('Set Priority', 'setPriority', 'Set the priority of a chat', 'chat/setPriority', undefined, 'conversation'),
+		operacao('Transfer to Team', 'transfer', 'Transfer a chat to a team', 'chat/transfer', undefined, 'conversation'),
+		operacao('Unassign', 'unassign', 'Remove the team member from a chat', 'chat/assign', 'Put the chat back in the queue', 'conversation'),
 	],
 	default: 'toggleBot',
 };
@@ -816,13 +833,14 @@ const operacoesDeContato: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['contact'] } },
 	options: [
-		{
-			name: 'Normalize Number',
-			value: 'normalize',
-			action: 'Normalize a phone number',
-			description: 'Return the number in the format WhatsApp uses (JID)',
-			routing: { request: { method: 'POST', url: rota('chat/checkIsWhatsApp') } },
-		},
+		operacao('Normalize Number', 'normalize', 'Normalize a phone number', 'chat/checkIsWhatsApp', 'Return the number in the format WhatsApp uses (JID)'),
+		operacao('Create', 'create', 'Create a contact', 'contacts/create', 'Phone keeps only digits; the CPF or CNPJ goes to the protected documents area', 'contact'),
+		operacao('Delete', 'delete', 'Delete a contact', 'contacts/delete', 'Chats are kept'),
+		operacao('Get', 'get', 'Get a contact', 'contacts/get', 'Contact with its chats on this connection', 'contact'),
+		operacao('Get Many', 'getAll', 'Get many contacts', 'contacts/list', undefined, 'contacts'),
+		operacao('Import', 'import', 'Import contacts', 'contacts/import', 'Up to 500 per call; each row returns created, exists or error'),
+		operacao('Merge', 'merge', 'Merge two contacts', 'contacts/merge', 'Merge a duplicate into the contact that stays', 'contact'),
+		operacao('Update', 'update', 'Update a contact', 'contacts/update', undefined, 'contact'),
 	],
 	default: 'normalize',
 };
@@ -931,6 +949,24 @@ const operacoesDeEtiqueta: INodeProperties = {
 			action: 'Get many labels',
 			routing: { request: { method: 'GET', url: rota('label/getLabels') } },
 		},
+		{
+			name: 'Create',
+			value: 'create',
+			action: 'Create a label',
+			routing: { request: { method: 'POST', url: rota('tags/create') }, output: { postReceive: [{ type: 'rootProperty', properties: { property: 'tag' } }] } },
+		},
+		{
+			name: 'Delete',
+			value: 'deleteLabel',
+			action: 'Delete a label',
+			routing: { request: { method: 'POST', url: rota('tags/delete') } },
+		},
+		{
+			name: 'Rename',
+			value: 'rename',
+			action: 'Rename a label',
+			routing: { request: { method: 'POST', url: rota('tags/update') }, output: { postReceive: [{ type: 'rootProperty', properties: { property: 'tag' } }] } },
+		},
 	],
 	default: 'update',
 };
@@ -969,28 +1005,6 @@ const camposDeEtiqueta: INodeProperties[] = [
 ];
 
 // ── CRM: deals, pipeline stages and tasks of this connection (crm/* routes) ──
-
-const operacao = (name: string, value: string, action: string, caminho: string, description?: string, raiz?: string): INodePropertyOptions => ({
-	name,
-	value,
-	action,
-	...(description ? { description } : {}),
-	routing: {
-		request: { method: 'POST' as const, url: rota(caminho) },
-		...(raiz ? { output: { postReceive: [{ type: 'rootProperty' as const, properties: { property: raiz } }] } } : {}),
-	},
-});
-
-const idDe = (displayName: string, name: string, resource: string, operation: string[], description: string): INodeProperties => ({
-	displayName,
-	name,
-	type: 'string',
-	required: true,
-	default: '',
-	description,
-	displayOptions: mostrar(resource, operation),
-	routing: { send: { type: 'body', property: name } },
-});
 
 const MOTIVOS_DE_PERDA = ['Preço', 'Escolheu um concorrente', 'Parou de responder', 'Sem interesse agora', 'Fora do perfil', 'Sem orçamento', 'Outro'];
 const NOMES_DOS_MOTIVOS = ['Price', 'Chose a Competitor', 'Stopped Replying', 'Not Interested Now', 'Not a Fit', 'No Budget', 'Other'];
@@ -1381,6 +1395,388 @@ const operacoesDeAgente: INodeProperties = {
 	default: 'getAll',
 };
 
+// ── Support: contacts, labels, quick replies, team, notes, assignment, macros and Pix (API v2 plan 022, phase 2) ──
+
+const conversa = (resource: string, operation: string[]) => numero(resource, operation, 'Phone number of the chat, with country and area code');
+
+const camposDoContato: INodeProperties[] = [
+	{ displayName: 'Bio', name: 'bio', type: 'string', typeOptions: { rows: 3 }, default: '', routing: { send: { type: 'body', property: 'bio' } } },
+	{ displayName: 'City', name: 'city', type: 'string', default: '', routing: { send: { type: 'body', property: 'city' } } },
+	{ displayName: 'Company Name', name: 'company_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'company_name' } } },
+	{ displayName: 'Country', name: 'country', type: 'string', default: '', routing: { send: { type: 'body', property: 'country' } } },
+	{ displayName: 'Document (CPF or CNPJ)', name: 'document', type: 'string', default: '', description: 'Stored in the protected documents area', routing: { send: { type: 'body', property: 'document' } } },
+	{ displayName: 'Email', name: 'email', type: 'string', placeholder: 'name@email.com', default: '', routing: { send: { type: 'body', property: 'email' } } },
+	{ displayName: 'Job Title', name: 'job_title', type: 'string', default: '', routing: { send: { type: 'body', property: 'job_title' } } },
+	{
+		displayName: 'Kind',
+		name: 'kind',
+		type: 'options',
+		options: [
+			{ name: 'Company', value: 'company' },
+			{ name: 'Person', value: 'person' },
+		],
+		default: 'person',
+		routing: { send: { type: 'body', property: 'kind' } },
+	},
+	{ displayName: 'Last Name', name: 'last_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'last_name' } } },
+	{ displayName: 'Phone', name: 'phone', type: 'string', default: '', placeholder: '5511999999999', description: 'With country and area code', routing: { send: { type: 'body', property: 'phone' } } },
+	{ displayName: 'Postal Code (CEP)', name: 'address_cep', type: 'string', default: '', routing: { send: { type: 'body', property: 'address_cep' } } },
+	{ displayName: 'State', name: 'address_state', type: 'string', default: '', placeholder: 'SP', description: 'Two-letter state code', routing: { send: { type: 'body', property: 'address_state' } } },
+	{ displayName: 'Trade Name', name: 'trade_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'trade_name' } } },
+];
+
+const camposDeContatoNovos: INodeProperties[] = [
+	{
+		displayName: 'First Name',
+		name: 'first_name',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: mostrar('contact', ['create']),
+		routing: { send: { type: 'body', property: 'first_name' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'contactFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('contact', ['create']),
+		options: camposDoContato,
+	},
+	idDe('Contact ID', 'contact_id', 'contact', ['get', 'update', 'delete'], 'ID of the contact (Get Many lists them)'),
+	{
+		displayName: 'Update Fields',
+		name: 'contactUpdate',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('contact', ['update']),
+		options: [
+			...camposDoContato,
+			{ displayName: 'First Name', name: 'first_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'first_name' } } },
+		],
+	},
+	idDe('Contact to Keep', 'keep_id', 'contact', ['merge'], 'ID of the contact that stays'),
+	idDe('Contact to Remove', 'remove_id', 'contact', ['merge'], 'ID of the contact merged into the one that stays'),
+	{
+		displayName: 'Contacts (JSON)',
+		name: 'contacts',
+		type: 'json',
+		required: true,
+		default: '[{ "first_name": "Ana", "phone": "5511999999999" }]',
+		description: 'Up to 500 contacts, each with first_name and the same fields as Create',
+		displayOptions: mostrar('contact', ['import']),
+		routing: { send: { type: 'body', property: 'contacts', value: json('[]') } },
+	},
+	{
+		displayName: 'Filters',
+		name: 'contactFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('contact', ['getAll']),
+		options: [
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 500 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
+			{ displayName: 'Offset', name: 'offset', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'Use next_offset from the previous page', routing: { send: { type: 'body', property: 'offset' } } },
+			{ displayName: 'Search', name: 'busca', type: 'string', default: '', description: 'Name, phone, email or company', routing: { send: { type: 'body', property: 'busca' } } },
+		],
+	},
+];
+
+const etiquetaDaLista: INodeProperties = {
+	displayName: 'Label Name or ID',
+	name: 'tag_id',
+	type: 'options',
+	typeOptions: lista('tags/list', 'tags', 'tag', 'tag_id'),
+	required: true,
+	default: '',
+	description: DINAMICA,
+	displayOptions: mostrar('label', ['rename', 'deleteLabel']),
+	routing: { send: { type: 'body', property: 'tag_id' } },
+};
+
+const camposDeEtiquetaNovos: INodeProperties[] = [
+	etiquetaDaLista,
+	{
+		displayName: 'Name',
+		name: 'tag',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: mostrar('label', ['create', 'rename']),
+		routing: { send: { type: 'body', property: 'tag' } },
+	},
+	{
+		displayName: 'Scope',
+		name: 'scope',
+		type: 'options',
+		options: [
+			{ name: 'This Connection', value: 'connection' },
+			{ name: 'All Connections', value: 'account' },
+		],
+		default: 'connection',
+		displayOptions: mostrar('label', ['create']),
+		routing: { send: { type: 'body', property: 'scope' } },
+	},
+];
+
+const operacoesDeResposta: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['quickReply'] } },
+	options: [
+		operacao('Create', 'create', 'Create a quick reply', 'quickReplies/create', undefined, 'quick_reply'),
+		operacao('Delete', 'delete', 'Delete a quick reply', 'quickReplies/delete'),
+		operacao('Get Many', 'getAll', 'Get many quick replies', 'quickReplies/list', undefined, 'quick_replies'),
+		operacao('Update', 'update', 'Update a quick reply', 'quickReplies/update', undefined, 'quick_reply'),
+	],
+	default: 'getAll',
+};
+
+const camposDaResposta = (obrigatorio: boolean): INodeProperties[] => [
+	{ displayName: 'Content', name: 'content', type: 'string', typeOptions: { rows: 4 }, required: obrigatorio, default: '', routing: { send: { type: 'body', property: 'content' } } },
+	{ displayName: 'Shortcut', name: 'shortcut', type: 'string', required: obrigatorio, default: '', placeholder: 'price', description: 'Letters, numbers, - and _', routing: { send: { type: 'body', property: 'shortcut' } } },
+	{ displayName: 'Title', name: 'title', type: 'string', required: obrigatorio, default: '', routing: { send: { type: 'body', property: 'title' } } },
+];
+
+const camposDeResposta: INodeProperties[] = [
+	...camposDaResposta(true).map((c) => ({ ...c, displayOptions: mostrar('quickReply', ['create']) })),
+	{
+		displayName: 'Quick Reply Name or ID',
+		name: 'quick_reply_id',
+		type: 'options',
+		typeOptions: lista('quickReplies/list', 'quick_replies', 'title', 'quick_reply_id'),
+		required: true,
+		default: '',
+		description: DINAMICA,
+		displayOptions: mostrar('quickReply', ['update', 'delete']),
+		routing: { send: { type: 'body', property: 'quick_reply_id' } },
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'quickReplyUpdate',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('quickReply', ['update']),
+		options: camposDaResposta(false),
+	},
+];
+
+const operacoesDeEquipe: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['team'] } },
+	options: [
+		operacao('Get Members', 'getMembers', 'Get the team members', 'team/list', 'People of the team, the owner included', 'members'),
+		operacao('Get Teams', 'getTeams', 'Get the teams', 'team/list', 'Teams a chat can be transferred to', 'teams'),
+	],
+	default: 'getMembers',
+};
+
+const membro = (name: string, displayName: string, operation: string[]): INodeProperties => ({
+	displayName,
+	name,
+	type: 'options',
+	typeOptions: lista('team/list', 'members', 'name', 'user_id'),
+	required: true,
+	default: '',
+	description: DINAMICA,
+	displayOptions: mostrar('chat', operation),
+	routing: { send: { type: 'body', property: 'operator_user_id' } },
+});
+
+const operacoesDeNota: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['note'] } },
+	options: [
+		operacao('Create', 'create', 'Create an internal note', 'notes/create', 'Internal note in the chat. The customer never sees it; people mentioned are notified.', 'note'),
+		operacao('Get Many', 'getAll', 'Get many internal notes', 'notes/list', 'Notes of the chat that this key can see', 'notes'),
+	],
+	default: 'create',
+};
+
+const camposDeNota: INodeProperties[] = [
+	conversa('note', ['create', 'getAll']),
+	{
+		displayName: 'Content',
+		name: 'content',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		required: true,
+		default: '',
+		displayOptions: mostrar('note', ['create']),
+		routing: { send: { type: 'body', property: 'content' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'noteFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('note', ['create']),
+		options: [
+			{
+				displayName: 'Notify Everyone',
+				name: 'notify_all',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to notify the whole team',
+				routing: { send: { type: 'body', property: 'notify_all' } },
+			},
+			{
+				displayName: 'Only For Names or IDs',
+				name: 'recipients',
+				type: 'multiOptions',
+				typeOptions: lista('team/list', 'members', 'name', 'user_id'),
+				default: [],
+				description: 'Only these people see the note. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				routing: { send: { type: 'body', property: 'recipients', preSend: [paraEscolhidos] } },
+			},
+		],
+	},
+];
+
+// A note with recipients goes only to them (audience "selected"); without, it is for the whole team.
+async function paraEscolhidos(this: IExecuteSingleFunctions, opcoes: IHttpRequestOptions): Promise<IHttpRequestOptions> {
+	const corpo = (opcoes.body ?? {}) as JsonObject;
+	if (Array.isArray(corpo.recipients) && corpo.recipients.length > 0) corpo.audience = 'selected';
+	else delete corpo.recipients;
+	opcoes.body = corpo;
+	return opcoes;
+}
+
+const camposDeConversaNovos: INodeProperties[] = [
+	conversa('chat', ['assign', 'unassign', 'transfer', 'setPriority', 'endSupport']),
+	membro('operator_user_id', 'Team Member Name or ID', ['assign']),
+	{
+		displayName: 'No Team Member',
+		name: 'semAtendente',
+		type: 'hidden',
+		default: '',
+		displayOptions: mostrar('chat', ['unassign']),
+		routing: { send: { type: 'body', property: 'operator_user_id', value: '={{ null }}' } },
+	},
+	{
+		displayName: 'Team Name or ID',
+		name: 'team_id',
+		type: 'options',
+		typeOptions: lista('team/list', 'teams', 'name', 'team_id'),
+		required: true,
+		default: '',
+		description: DINAMICA,
+		displayOptions: mostrar('chat', ['transfer']),
+		routing: { send: { type: 'body', property: 'team_id' } },
+	},
+	{
+		displayName: 'Priority',
+		name: 'priority',
+		type: 'options',
+		options: [
+			{ name: 'High', value: 'high' },
+			{ name: 'Low', value: 'low' },
+			{ name: 'Medium', value: 'medium' },
+			{ name: 'None', value: 'none' },
+			{ name: 'Urgent', value: 'urgent' },
+		],
+		default: 'medium',
+		description: 'Pro and Scale plans',
+		displayOptions: mostrar('chat', ['setPriority']),
+		routing: { send: { type: 'body', property: 'priority' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'endFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('chat', ['endSupport']),
+		options: [
+			{ displayName: 'Goodbye Message', name: 'closing_message', type: 'string', typeOptions: { rows: 2 }, default: '', description: 'Replaces the goodbye set in the inbox', routing: { send: { type: 'body', property: 'closing_message' } } },
+			{ displayName: 'Send Satisfaction Survey', name: 'send_csat', type: 'boolean', default: false, description: 'Whether to send the satisfaction survey', routing: { send: { type: 'body', property: 'send_csat' } } },
+		],
+	},
+];
+
+const operacoesDeMacro: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['macro'] } },
+	options: [
+		operacao('Get Many', 'getAll', 'Get many macros', 'macros/list', undefined, 'macros'),
+		operacao('Run', 'run', 'Run a macro in a chat', 'macros/run', 'Run each step as the inbox does. Every step returns ok or the reason it did not run.', 'results'),
+	],
+	default: 'run',
+};
+
+const camposDeMacro: INodeProperties[] = [
+	{
+		displayName: 'Macro Name or ID',
+		name: 'macro_id',
+		type: 'options',
+		typeOptions: lista('macros/list', 'macros', 'name', 'macro_id'),
+		required: true,
+		default: '',
+		description: DINAMICA,
+		displayOptions: mostrar('macro', ['run']),
+		routing: { send: { type: 'body', property: 'macro_id' } },
+	},
+	conversa('macro', ['run']),
+];
+
+const operacoesDePix: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['pixCharge'] } },
+	options: [
+		operacao('Cancel', 'cancel', 'Cancel a Pix charge', 'pix/cancel'),
+		operacao('Create', 'create', 'Charge by Pix in a chat', 'pix/charge', 'Send the customer the QR code and the copy and paste code. WhatsApp only, with the 24-hour window open.'),
+		operacao('Get Many', 'getAll', 'Get the Pix charges of a chat', 'pix/list', undefined, 'charges'),
+		operacao('Mark as Paid', 'markPaid', 'Mark a Pix charge as paid', 'pix/markPaid'),
+	],
+	default: 'create',
+};
+
+const camposDePix: INodeProperties[] = [
+	conversa('pixCharge', ['create', 'getAll']),
+	{
+		displayName: 'Amount (Cents)',
+		name: 'amount_cents',
+		type: 'number',
+		typeOptions: { minValue: 1 },
+		required: true,
+		default: 100,
+		description: 'Value in cents (1990 is R$ 19,90)',
+		displayOptions: mostrar('pixCharge', ['create']),
+		routing: { send: { type: 'body', property: 'amount_cents' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'pixFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('pixCharge', ['create']),
+		options: [
+			{ displayName: 'Description', name: 'description', type: 'string', default: '', description: 'Up to 140 characters', routing: { send: { type: 'body', property: 'description' } } },
+			{ displayName: 'Idempotency Key', name: 'idempotency_key', type: 'string', default: '', description: 'Repeating a request with the same key returns the same charge instead of a new one', routing: { send: { type: 'body', property: 'idempotency_key' } } },
+		],
+	},
+	idDe('Charge ID', 'charge_id', 'pixCharge', ['markPaid', 'cancel'], 'ID of the charge (Get Many lists them)'),
+];
+
 // The node receives error responses itself (ignoreHttpStatusErrors) so the ZAPZ API explanation reaches the person or
 // the AI agent using it. Without this, n8n replaced it with a generic text on 4xx (bug seen on n8n 3.4.3, 2026-12-04).
 async function erroDaApi(
@@ -1456,6 +1852,18 @@ export class Zapz implements INodeType {
 			comErroDaApi(operacoesDeCompromisso),
 			...camposDeCompromisso,
 			comErroDaApi(operacoesDeAgente),
+			...camposDeContatoNovos,
+			...camposDeEtiquetaNovos,
+			...camposDeConversaNovos,
+			comErroDaApi(operacoesDeResposta),
+			...camposDeResposta,
+			comErroDaApi(operacoesDeEquipe),
+			comErroDaApi(operacoesDeNota),
+			...camposDeNota,
+			comErroDaApi(operacoesDeMacro),
+			...camposDeMacro,
+			comErroDaApi(operacoesDePix),
+			...camposDePix,
 		],
 	};
 }

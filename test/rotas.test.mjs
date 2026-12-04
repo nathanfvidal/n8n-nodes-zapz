@@ -107,3 +107,63 @@ test('lost reasons are the same list the ZAPZ CRM uses', () => {
 	const motivo = props.find((p) => p.name === 'moveFields').options.find((o) => o.name === 'lost_reason');
 	assert.deepEqual(motivo.options.map((o) => o.value).sort(), ['Escolheu um concorrente', 'Fora do perfil', 'Outro', 'Parou de responder', 'Preço', 'Sem interesse agora', 'Sem orçamento'].sort());
 });
+
+// 0.6.0: support (API v2 plan 022, phase 2, 2026-12-04). Every call is POST with the API field names.
+const rotasDoAtendimento = [
+	['contact', 'create', 'contacts/create', { first_name: 'first_name' }],
+	['contact', 'get', 'contacts/get', { contact_id: 'contact_id' }],
+	['contact', 'getAll', 'contacts/list', {}],
+	['contact', 'update', 'contacts/update', { contact_id: 'contact_id' }],
+	['contact', 'delete', 'contacts/delete', { contact_id: 'contact_id' }],
+	['contact', 'merge', 'contacts/merge', { keep_id: 'keep_id', remove_id: 'remove_id' }],
+	['contact', 'import', 'contacts/import', { contacts: 'contacts' }],
+	['contact', 'normalize', 'chat/checkIsWhatsApp', { number: 'number' }],
+	['label', 'create', 'tags/create', { tag: 'tag', scope: 'scope' }],
+	['label', 'rename', 'tags/update', { tag_id: 'tag_id', tag: 'tag' }],
+	['label', 'deleteLabel', 'tags/delete', { tag_id: 'tag_id' }],
+	['quickReply', 'create', 'quickReplies/create', { shortcut: 'shortcut', title: 'title', content: 'content' }],
+	['quickReply', 'getAll', 'quickReplies/list', {}],
+	['quickReply', 'update', 'quickReplies/update', { quick_reply_id: 'quick_reply_id' }],
+	['quickReply', 'delete', 'quickReplies/delete', { quick_reply_id: 'quick_reply_id' }],
+	['team', 'getMembers', 'team/list', {}],
+	['team', 'getTeams', 'team/list', {}],
+	['note', 'create', 'notes/create', { number: 'number', content: 'content' }],
+	['note', 'getAll', 'notes/list', { number: 'number' }],
+	['chat', 'assign', 'chat/assign', { number: 'number', operator_user_id: 'operator_user_id' }],
+	['chat', 'unassign', 'chat/assign', { number: 'number', semAtendente: 'operator_user_id' }],
+	['chat', 'transfer', 'chat/transfer', { number: 'number', team_id: 'team_id' }],
+	['chat', 'setPriority', 'chat/setPriority', { number: 'number', priority: 'priority' }],
+	['chat', 'endSupport', 'chat/endSupport', { number: 'number' }],
+	['chat', 'toggleBot', 'chat/toggleBot', { number: 'number', bot_active: 'bot_active' }],
+	['macro', 'getAll', 'macros/list', {}],
+	['macro', 'run', 'macros/run', { macro_id: 'macro_id', number: 'number' }],
+	['pixCharge', 'create', 'pix/charge', { number: 'number', amount_cents: 'amount_cents' }],
+	['pixCharge', 'getAll', 'pix/list', { number: 'number' }],
+	['pixCharge', 'markPaid', 'pix/markPaid', { charge_id: 'charge_id' }],
+	['pixCharge', 'cancel', 'pix/cancel', { charge_id: 'charge_id' }],
+];
+
+for (const [recurso, valor, caminho, campos] of rotasDoAtendimento) {
+	test(`${recurso} ${valor} calls POST ${caminho} with the API fields`, () => {
+		const op = operacao(recurso, valor);
+		assert.ok(op, `operation ${valor} missing`);
+		assert.equal(op.routing.request.method, 'POST');
+		assert.ok(op.routing.request.url.includes(`"/${caminho}/"`), op.routing.request.url);
+		for (const [nome, propriedade] of Object.entries(campos)) {
+			assert.equal(campo(nome, recurso, valor)?.routing?.send?.property, propriedade, `${nome} -> ${propriedade}`);
+		}
+	});
+}
+
+test('unassign sends operator_user_id null and a note with people goes only to them', () => {
+	assert.equal(campo('semAtendente', 'chat', 'unassign').routing.send.value, '={{ null }}');
+	const recipients = props.find((p) => p.name === 'noteFields').options.find((o) => o.name === 'recipients');
+	assert.equal(typeof recipients.routing.send.preSend[0], 'function');
+});
+
+test('every resource lists its operations without duplicate values', () => {
+	for (const p of props.filter((x) => x.name === 'operation')) {
+		const valores = p.options.map((o) => o.value);
+		assert.equal(new Set(valores).size, valores.length, p.displayOptions.show.resource[0]);
+	}
+});
