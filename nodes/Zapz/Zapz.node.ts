@@ -66,6 +66,7 @@ const recursos: INodeProperties = {
 		{ name: 'Contact', value: 'contact' },
 		{ name: 'Deal', value: 'deal' },
 		{ name: 'Form', value: 'form' },
+		{ name: 'Knowledge Base', value: 'knowledgeBase' },
 		{ name: 'Label', value: 'label' },
 		{ name: 'Macro', value: 'macro' },
 		{ name: 'Message', value: 'message' },
@@ -75,6 +76,7 @@ const recursos: INodeProperties = {
 		{ name: 'Task', value: 'task' },
 		{ name: 'Team', value: 'team' },
 		{ name: 'Template', value: 'template' },
+		{ name: 'Workflow', value: 'workflow' },
 	],
 	default: 'message',
 };
@@ -1390,10 +1392,187 @@ const operacoesDeAgente: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['agent'] } },
 	options: [
+		operacao('Get', 'get', 'Get an AI agent', 'agent/get', 'Prompt, model, tools, linked knowledge bases and status', 'agent'),
 		operacao('Get Many', 'getAll', 'Get many AI agents', 'agent/list', 'Active AI agents of this connection and the ones for all connections', 'agents'),
+		operacao('Get Models', 'getModels', 'Get the AI models available', 'agent/listModels', 'AI connections of the account and the models each one offers', 'ai_connections'),
+		operacao('Set Active', 'setActive', 'Turn an AI agent on or off', 'agent/setActive'),
+		operacao('Update', 'update', 'Update an AI agent', 'agent/update', 'Change name, prompt, model or settings. Published right away unless Publish is off (then it stays as a draft).'),
 	],
 	default: 'getAll',
 };
+
+// ── AI agents, knowledge bases and workflows (API v2 plan 022, phase 3, batch D) ──
+
+const DO_AGENTE = 'AI agent. Inactive agents are not listed: specify their ID using an expression.';
+
+const escolherAgente = (resource: string, operation: string[]): INodeProperties => ({
+	displayName: 'Agent Name or ID',
+	name: 'agent_id',
+	type: 'options',
+	typeOptions: lista('agent/list', 'agents', 'name', 'agent_id'),
+	required: true,
+	default: '',
+	description: `${DO_AGENTE} ${DINAMICA}`,
+	displayOptions: mostrar(resource, operation),
+	routing: { send: { type: 'body', property: 'agent_id' } },
+});
+
+const ligado = (resource: string, description: string): INodeProperties => ({
+	displayName: 'Active',
+	name: 'active',
+	type: 'boolean',
+	required: true,
+	default: true,
+	description,
+	displayOptions: mostrar(resource, ['setActive']),
+	routing: { send: { type: 'body', property: 'active' } },
+});
+
+const camposDeAgente: INodeProperties[] = [
+	escolherAgente('agent', ['get', 'setActive', 'update']),
+	ligado('agent', 'Whether the agent answers the chats'),
+	{
+		displayName: 'Update Fields',
+		name: 'agentFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('agent', ['update']),
+		options: [
+			{ displayName: 'AI Connection ID', name: 'ai_connection_id', type: 'string', default: '', description: 'AI connection of the model (Get Models lists them). Send together with Model ID.', routing: { send: { type: 'body', property: 'ai_connection_id' } } },
+			{ displayName: 'Hand Off to a Person', name: 'handoff_enabled', type: 'boolean', default: true, description: 'Whether the agent hands the chat to a person when asked', routing: { send: { type: 'body', property: 'handoff_enabled' } } },
+			{ displayName: 'Model ID', name: 'model_id', type: 'string', default: '', description: 'Model of the AI connection (Get Models lists them)', routing: { send: { type: 'body', property: 'model_id' } } },
+			{ displayName: 'Name', name: 'name', type: 'string', default: '', description: 'Up to 60 characters', routing: { send: { type: 'body', property: 'name' } } },
+			{ displayName: 'Pause When a Person Replies', name: 'pause_on_human_message', type: 'boolean', default: true, description: 'Whether the agent stops when someone of the team replies in the chat', routing: { send: { type: 'body', property: 'pause_on_human_message' } } },
+			{ displayName: 'Prompt', name: 'system_prompt', type: 'string', typeOptions: { rows: 6 }, default: '', description: 'Instructions of the agent', routing: { send: { type: 'body', property: 'system_prompt' } } },
+			{ displayName: 'Publish', name: 'publish', type: 'boolean', default: true, description: 'Whether the change goes live now. Off keeps it as a draft for review in ZAPZ.', routing: { send: { type: 'body', property: 'publish' } } },
+			{ displayName: 'Temperature', name: 'temperature', type: 'number', typeOptions: { minValue: 0, maxValue: 2, numberPrecision: 1 }, default: 0.7, description: 'Lower is more predictable', routing: { send: { type: 'body', property: 'temperature' } } },
+		],
+	},
+];
+
+const operacoesDeBase: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['knowledgeBase'] } },
+	options: [
+		operacao('Add Text', 'addText', 'Add a text to a knowledge base', 'knowledge/addText', 'Indexed for the agents linked to the base, as in ZAPZ'),
+		operacao('Create', 'create', 'Create a knowledge base', 'knowledge/createBase', undefined, 'base'),
+		operacao('Get', 'get', 'Get a knowledge base or a file', 'knowledge/get', 'With a base: its files. With a file: its text, one page at a time.'),
+		operacao('Get Many', 'getAll', 'Get many knowledge bases', 'knowledge/list', undefined, 'bases'),
+		operacao('Link to Agent', 'link', 'Link a knowledge base to an AI agent', 'knowledge/link'),
+		operacao('Unlink From Agent', 'unlink', 'Unlink a knowledge base from an AI agent', 'knowledge/unlink'),
+	],
+	default: 'getAll',
+};
+
+const escolherBase = (operation: string[], obrigatorio: boolean): INodeProperties => ({
+	displayName: 'Knowledge Base Name or ID',
+	name: 'base_id',
+	type: 'options',
+	typeOptions: lista('knowledge/list', 'bases', 'name', 'base_id'),
+	required: obrigatorio,
+	default: '',
+	description: `${obrigatorio ? '' : 'Leave empty to read a file instead. '}${DINAMICA}`,
+	displayOptions: mostrar('knowledgeBase', operation),
+	routing: { send: { type: 'body', property: 'base_id', value: '={{ $value || undefined }}' } },
+});
+
+const camposDeBase: INodeProperties[] = [
+	escolherBase(['addText', 'link', 'unlink'], true),
+	escolherBase(['get'], false),
+	escolherAgente('knowledgeBase', ['link', 'unlink']),
+	{
+		displayName: 'Additional Fields',
+		name: 'knowledgeGetFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('knowledgeBase', ['get']),
+		options: [
+			{ displayName: 'File ID', name: 'file_id', type: 'string', default: '', description: 'Read this file instead of the base', routing: { send: { type: 'body', property: 'file_id' } } },
+			{ displayName: 'Page', name: 'page', type: 'number', typeOptions: { minValue: 1 }, default: 1, description: 'Page of the file text', routing: { send: { type: 'body', property: 'page' } } },
+		],
+	},
+	{ displayName: 'Name', name: 'baseName', type: 'string', required: true, default: '', description: 'Up to 80 characters', displayOptions: mostrar('knowledgeBase', ['create']), routing: { send: { type: 'body', property: 'name' } } },
+	{ displayName: 'Description', name: 'baseDescription', type: 'string', default: '', description: 'Up to 300 characters', displayOptions: mostrar('knowledgeBase', ['create']), routing: { send: { type: 'body', property: 'description', value: '={{ $value || undefined }}' } } },
+	{ displayName: 'Title', name: 'knowledgeTitle', type: 'string', required: true, default: '', description: 'Up to 120 characters', displayOptions: mostrar('knowledgeBase', ['addText']), routing: { send: { type: 'body', property: 'title' } } },
+	{ displayName: 'Text', name: 'knowledgeText', type: 'string', typeOptions: { rows: 8 }, required: true, default: '', description: 'From 20 to 50,000 characters', displayOptions: mostrar('knowledgeBase', ['addText']), routing: { send: { type: 'body', property: 'text' } } },
+];
+
+const operacoesDeFluxo: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['workflow'] } },
+	options: [
+		operacao('Get', 'get', 'Get a ZAPZ workflow', 'workflow/get', 'Blocks and links, published and draft. Secrets come masked.', 'workflow'),
+		operacao('Get Executions', 'getExecutions', 'Get the executions of ZAPZ workflows', 'workflow/executions', undefined, 'executions'),
+		operacao('Get Many', 'getAll', 'Get many ZAPZ workflows', 'workflow/list', undefined, 'workflows'),
+		operacao('Run', 'run', 'Run a ZAPZ workflow for a customer', 'workflow/run', 'Starts at the external start block, or at the message triggers. The workflow must be on. WhatsApp only.'),
+		operacao('Set Active', 'setActive', 'Turn a ZAPZ workflow on or off', 'workflow/setActive', 'Turning on checks the workflow as ZAPZ does'),
+	],
+	default: 'getAll',
+};
+
+const camposDeFluxo: INodeProperties[] = [
+	{
+		displayName: 'Workflow Name or ID',
+		name: 'workflow_id',
+		type: 'options',
+		typeOptions: lista('workflow/list', 'workflows', 'name', 'workflow_id'),
+		required: true,
+		default: '',
+		description: `ZAPZ workflow. ${DINAMICA}.`,
+		displayOptions: mostrar('workflow', ['get', 'setActive', 'run']),
+		routing: { send: { type: 'body', property: 'workflow_id' } },
+	},
+	ligado('workflow', 'Whether the workflow runs'),
+	numero('workflow', ['run'], 'Phone number of the customer, with country and area code'),
+	{
+		displayName: 'Additional Fields',
+		name: 'runFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: mostrar('workflow', ['run']),
+		options: [
+			{ displayName: 'Contact Name', name: 'name', type: 'string', default: '', description: 'Used when the chat does not exist yet', routing: { send: { type: 'body', property: 'name' } } },
+			{ displayName: 'Data (JSON)', name: 'data', type: 'json', default: '{}', description: 'Values the workflow can read, up to 20 kB', routing: { send: { type: 'body', property: 'data', value: json('{}') } } },
+		],
+	},
+	{
+		displayName: 'Filters',
+		name: 'executionFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: mostrar('workflow', ['getExecutions']),
+		options: [
+			{ displayName: 'Days', name: 'days', type: 'number', typeOptions: { minValue: 1, maxValue: 90 }, default: 7, description: 'How many days back', routing: { send: { type: 'body', property: 'days' } } },
+			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 100 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
+			{ displayName: 'Offset', name: 'offset', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'How many executions to skip', routing: { send: { type: 'body', property: 'offset' } } },
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'options',
+				options: [
+					{ name: 'Completed', value: 'completed' },
+					{ name: 'Completed With Errors', value: 'completed_with_errors' },
+					{ name: 'Failed', value: 'failed' },
+					{ name: 'Running', value: 'running' },
+					{ name: 'Waiting', value: 'waiting' },
+				],
+				default: 'failed',
+				routing: { send: { type: 'body', property: 'status' } },
+			},
+			{ displayName: 'Workflow ID', name: 'workflow_id', type: 'string', default: '', description: 'Only this workflow', routing: { send: { type: 'body', property: 'workflow_id' } } },
+		],
+	},
+];
 
 // ── Support: contacts, labels, quick replies, team, notes, assignment, macros and Pix (API v2 plan 022, phase 2) ──
 
@@ -1852,6 +2031,11 @@ export class Zapz implements INodeType {
 			comErroDaApi(operacoesDeCompromisso),
 			...camposDeCompromisso,
 			comErroDaApi(operacoesDeAgente),
+			...camposDeAgente,
+			comErroDaApi(operacoesDeBase),
+			...camposDeBase,
+			comErroDaApi(operacoesDeFluxo),
+			...camposDeFluxo,
 			...camposDeContatoNovos,
 			...camposDeEtiquetaNovos,
 			...camposDeConversaNovos,

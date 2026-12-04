@@ -108,6 +108,9 @@ The sender number is in `data.from` and the text in `data.message`.
 | Appointment | Set Attendance | `agenda/attendance` |
 | Appointment | Get Many | `agenda/listAppointments` |
 | AI Agent | Get Many | `agent/list` |
+| AI Agent | Get, Get Models, Set Active, Update | `agent/get`, `agent/listModels`, `agent/setActive`, `agent/update` |
+| Knowledge Base | Create, Add Text, Get, Get Many, Link to Agent, Unlink From Agent | `knowledge/*` |
+| Workflow | Get, Get Many, Set Active, Run, Get Executions | `workflow/*` |
 | Quick Reply | Create, Get Many, Update, Delete | `quickReplies/*` |
 | Team | Get Members, Get Teams | `team/list` |
 | Note | Create, Get Many | `notes/create`, `notes/list` |
@@ -127,6 +130,10 @@ Assign greets the customer as the inbox does and End Support sends the goodbye (
 asked), then hands the chat back to the AI agent. Team members, teams, labels, quick replies and macros are picked from
 lists. A Pix charge sends the customer the QR code and the copy and paste code; it needs the Pix key set in ZAPZ and the
 24-hour window open. Use an Idempotency Key to repeat a charge request without charging twice.
+
+Updating an AI agent publishes the change right away; turn Publish off to keep it as a draft for review in ZAPZ. A
+model is set with the AI connection and model IDs listed by Get Models. Workflow Run starts a ZAPZ workflow (not an n8n
+one) for a customer on WhatsApp, at its external start block; the workflow must be on, and Data reaches it as values.
 
 The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
 n8n AI agent.

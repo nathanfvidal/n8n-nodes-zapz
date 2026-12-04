@@ -167,3 +167,44 @@ test('every resource lists its operations without duplicate values', () => {
 		assert.equal(new Set(valores).size, valores.length, p.displayOptions.show.resource[0]);
 	}
 });
+
+// 0.7.0: AI agents, knowledge bases and workflows (API v2 plan 022, phase 3, batch D, 2026-12-04).
+const rotasDoLoteD = [
+	['agent', 'get', 'agent/get', { agent_id: 'agent_id' }],
+	['agent', 'getModels', 'agent/listModels', {}],
+	['agent', 'setActive', 'agent/setActive', { agent_id: 'agent_id', active: 'active' }],
+	['agent', 'update', 'agent/update', { agent_id: 'agent_id' }],
+	['knowledgeBase', 'getAll', 'knowledge/list', {}],
+	['knowledgeBase', 'get', 'knowledge/get', { base_id: 'base_id' }],
+	['knowledgeBase', 'create', 'knowledge/createBase', { baseName: 'name', baseDescription: 'description' }],
+	['knowledgeBase', 'addText', 'knowledge/addText', { base_id: 'base_id', knowledgeTitle: 'title', knowledgeText: 'text' }],
+	['knowledgeBase', 'link', 'knowledge/link', { base_id: 'base_id', agent_id: 'agent_id' }],
+	['knowledgeBase', 'unlink', 'knowledge/unlink', { base_id: 'base_id', agent_id: 'agent_id' }],
+	['workflow', 'getAll', 'workflow/list', {}],
+	['workflow', 'get', 'workflow/get', { workflow_id: 'workflow_id' }],
+	['workflow', 'setActive', 'workflow/setActive', { workflow_id: 'workflow_id', active: 'active' }],
+	['workflow', 'getExecutions', 'workflow/executions', {}],
+	['workflow', 'run', 'workflow/run', { workflow_id: 'workflow_id', number: 'number' }],
+];
+
+for (const [recurso, valor, caminho, campos] of rotasDoLoteD) {
+	test(`${recurso} ${valor} calls POST ${caminho} with the API fields`, () => {
+		const op = operacao(recurso, valor);
+		assert.ok(op, `operation ${valor} missing`);
+		assert.equal(op.routing.request.method, 'POST');
+		assert.ok(op.routing.request.url.includes(`"/${caminho}/"`), op.routing.request.url);
+		for (const [nome, propriedade] of Object.entries(campos)) {
+			assert.equal(campo(nome, recurso, valor)?.routing?.send?.property, propriedade, `${nome} -> ${propriedade}`);
+		}
+	});
+}
+
+test('agent update and workflow run send the API fields from their collections', () => {
+	const doAgente = props.find((p) => p.name === 'agentFields').options.map((o) => o.routing.send.property).sort();
+	assert.deepEqual(doAgente, ['ai_connection_id', 'handoff_enabled', 'model_id', 'name', 'pause_on_human_message', 'publish', 'system_prompt', 'temperature']);
+	const doDisparo = props.find((p) => p.name === 'runFields').options;
+	assert.equal(doDisparo.find((o) => o.name === 'data').routing.send.property, 'data');
+	const filtros = props.find((p) => p.name === 'executionFilters').options.find((o) => o.name === 'status').options.map((o) => o.value).sort();
+	assert.deepEqual(filtros, ['completed', 'completed_with_errors', 'failed', 'running', 'waiting']);
+});
+

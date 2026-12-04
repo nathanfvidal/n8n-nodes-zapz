@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- AI Agent: get an agent, list the AI models, turn it on or off and update name, prompt, model and settings (published
+  right away or kept as a draft).
+- New resource Knowledge Base: create a base, add a text, read a base or a file, list bases, link and unlink a base to
+  an AI agent.
+- New resource Workflow: list, read, turn on or off and run a ZAPZ workflow for a customer, and list its executions.
+
 ## 0.6.0
 
 - Contact: create, get, list, update, delete, merge and import contacts; the CPF or CNPJ goes to the protected area.
