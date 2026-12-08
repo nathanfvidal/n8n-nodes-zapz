@@ -4,13 +4,13 @@
 
 - New resources Custom Field and Segment: create, edit and delete the custom fields of contacts and deals, and the saved
   contact segments with their filters, including who is in a segment right now.
-- New resource Agent Nucleus: group agents of a connection so they share the whole conversation memory (history, summary,
+- New resource Agent Nucleo: group agents of a connection so they share the whole conversation memory (history, summary,
   notes and files), put agents in and take them out, and choose the memory each agent uses.
 - New resource Panel Name: read and set the names the account gave to the menu tabs and groups.
 - Campaign: create a campaign or add contacts from a saved segment, with name, first name and each custom field as
   template variables. The contact list can stay empty when you pick a segment.
 - Contact: create and update can set the values of your custom fields (Custom Fields JSON), which is what segments filter on.
-- Dropdowns for segments, nuclei and custom fields are filled from your account.
+- Dropdowns for segments, nucleos and custom fields are filled from your account.
 
 ## 0.10.0
 

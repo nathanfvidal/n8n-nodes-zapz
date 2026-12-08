@@ -425,14 +425,14 @@ const rotasDoLoteI = [
 	['segment', 'delete', 'segments/delete', { segment_id: 'segment_id' }],
 	['panelName', 'get', 'account/getLabels', {}],
 	['panelName', 'set', 'account/setLabels', { labels: 'labels' }],
-	['nucleus', 'create', 'nuclei/create', { name: 'name', shared_memory: 'shared_memory' }],
-	['nucleus', 'getAll', 'nuclei/list', {}],
-	['nucleus', 'update', 'nuclei/update', { nucleus_id: 'nucleus_id' }],
-	['nucleus', 'delete', 'nuclei/delete', { nucleus_id: 'nucleus_id' }],
-	['nucleus', 'addAgent', 'nuclei/setAgent', { nucleus_id: 'nucleus_id', agent_id: 'agent_id' }],
-	['nucleus', 'removeAgent', 'nuclei/setAgent', { agent_id: 'agent_id' }],
-	['nucleus', 'setMemory', 'nuclei/setMemory', { nucleus_id: 'nucleus_id', agent_id: 'agent_id' }],
-	['nucleus', 'ownMemory', 'nuclei/setMemory', { agent_id: 'agent_id' }],
+	['nucleo', 'create', 'nucleo/create', { name: 'name', shared_memory: 'shared_memory' }],
+	['nucleo', 'getAll', 'nucleo/list', {}],
+	['nucleo', 'update', 'nucleo/update', { nucleo_id: 'nucleo_id' }],
+	['nucleo', 'delete', 'nucleo/delete', { nucleo_id: 'nucleo_id' }],
+	['nucleo', 'addAgent', 'nucleo/setAgent', { nucleo_id: 'nucleo_id', agent_id: 'agent_id' }],
+	['nucleo', 'removeAgent', 'nucleo/setAgent', { agent_id: 'agent_id' }],
+	['nucleo', 'setMemory', 'nucleo/setMemory', { nucleo_id: 'nucleo_id', agent_id: 'agent_id' }],
+	['nucleo', 'ownMemory', 'nucleo/setMemory', { agent_id: 'agent_id' }],
 ];
 
 for (const [recurso, valor, caminho, campos] of rotasDoLoteI) {
@@ -447,12 +447,12 @@ for (const [recurso, valor, caminho, campos] of rotasDoLoteI) {
 	});
 }
 
-test('removing an agent from a nucleus or from its memory sends nucleus_id null', async () => {
+test('removing an agent from a nucleo or from its memory sends nucleo_id null', async () => {
 	for (const valor of ['removeAgent', 'ownMemory']) {
-		const op = operacao('nucleus', valor);
+		const op = operacao('nucleo', valor);
 		const [semNucleo] = op.routing.send.preSend;
 		const pedido = await semNucleo.call({}, { body: { agent_id: 'a1' } });
-		assert.deepEqual(pedido.body, { agent_id: 'a1', nucleus_id: null }, valor);
+		assert.deepEqual(pedido.body, { agent_id: 'a1', nucleo_id: null }, valor);
 	}
 });
 
@@ -461,9 +461,9 @@ test('optional fields left empty are not sent', () => {
 	assert.match(vazioVira, /undefined/);
 });
 
-test('the nucleus dropdowns list from the API', () => {
+test('the nucleo dropdowns list from the API', () => {
 	const lista = (nome, recurso) => props.find((p) => p.name === nome && p.displayOptions?.show?.resource?.includes(recurso)).typeOptions.loadOptions.routing.request.url;
-	assert.ok(lista('nucleus_id', 'nucleus').includes('/nuclei/list/'));
+	assert.ok(lista('nucleo_id', 'nucleo').includes('/nucleo/list/'));
 	assert.ok(lista('segment_id', 'segment').includes('/segments/list/'));
 	assert.ok(lista('field_id', 'customField').includes('/fields/list/'));
 });

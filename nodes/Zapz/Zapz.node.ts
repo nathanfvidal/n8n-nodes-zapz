@@ -67,7 +67,7 @@ const recursos: INodeProperties = {
 	noDataExpression: true,
 	options: [
 		{ name: 'Ad Spend', value: 'adSpend' },
-		{ name: 'Agent Nucleus', value: 'nucleus' },
+		{ name: 'Agent Nucleo', value: 'nucleo' },
 		{ name: 'AI Agent', value: 'agent' },
 		{ name: 'Appointment', value: 'appointment' },
 		{ name: 'Auto Reply', value: 'autoReply' },
@@ -3075,7 +3075,7 @@ const operacoesDeConexao: INodeProperties = {
 	default: 'getState',
 };
 
-// ── Batch I (0.11.0): custom fields, segments, panel names and agent nuclei. Every call is POST with the API v2 field names. ──
+// ── Batch I (0.11.0): custom fields, segments, panel names and agent nucleos. Every call is POST with the API v2 field names. ──
 const campoTexto = (
 	resource: string, operation: string[], displayName: string, name: string, description: string,
 	o: { required?: boolean; property?: string; placeholder?: string; default?: string; conversao?: string } = {},
@@ -3127,9 +3127,9 @@ const campoSimNao = (resource: string, operation: string[], displayName: string,
 	routing: { send: { type: 'body', property: name } },
 });
 
-// Remove: the API takes nucleus_id as null to take an agent out of a nucleus, or to give it only its own memory.
+// Remove: the API takes nucleo_id as null to take an agent out of a nucleo, or to give it only its own memory.
 async function semNucleo(this: IExecuteSingleFunctions, opcoes: IHttpRequestOptions): Promise<IHttpRequestOptions> {
-	opcoes.body = { ...((opcoes.body ?? {}) as JsonObject), nucleus_id: null };
+	opcoes.body = { ...((opcoes.body ?? {}) as JsonObject), nucleo_id: null };
 	return opcoes;
 }
 const operacaoSemNucleo = (name: string, value: string, action: string, caminho: string, description: string): INodePropertyOptions => ({
@@ -3298,39 +3298,39 @@ const camposDeNomeDoPainel: INodeProperties[] = [
 	campoJson('panelName', ['set'], 'Names (JSON)', 'labels', 'Object of key and name, up to 32 characters each, like { "aba.crm": "Sales", "aba.agenda": "Appointments" }. Groups: grupo.main, grupo.marketing, grupo.automation. Tabs: aba.overview, aba.inbox, aba.handoff, aba.metrics, aba.crm, aba.contacts, aba.agenda, aba.campaigns, aba.links, aba.templates, aba.forms, aba.media-library, aba.ai-agent, aba.treino, aba.flow-automations, aba.integrations', '{}', undefined, true),
 ];
 
-// Agent Nucleus
+// Agent Nucleo
 const operacoesDeNucleo: INodeProperties = {
 	displayName: 'Operation',
 	name: 'operation',
 	type: 'options',
 	noDataExpression: true,
-	displayOptions: { show: { resource: ['nucleus'] } },
+	displayOptions: { show: { resource: ['nucleo'] } },
 	options: [
-		operacao('Add Agent', 'addAgent', 'Put an agent in a nucleus', 'nuclei/setAgent', 'Same connection only. The agent starts using the nucleus memory'),
-		operacao('Create', 'create', 'Create an agent nucleus', 'nuclei/create', 'A group of agents of this connection that share the whole conversation. Owner key only'),
-		operacao('Delete', 'delete', 'Delete an agent nucleus', 'nuclei/delete', 'The agents stay, loose and with their own memory. No conversation is deleted'),
-		operacao('Get Many', 'getAll', 'Get many agent nuclei', 'nuclei/list', 'Who is in each nucleus and who uses its memory', 'nuclei'),
-		operacaoSemNucleo('Remove Agent', 'removeAgent', 'Take an agent out of its nucleus', 'nuclei/setAgent', 'The nucleus memory goes with it'),
-		operacao('Set Agent Memory', 'setMemory', 'Choose the memory an agent uses', 'nuclei/setMemory', 'Inside a nucleus the agent can use the nucleus memory or only its own. Outside, it can use the memory of a nucleus of the connection'),
-		operacaoSemNucleo('Use Own Memory Only', 'ownMemory', 'Make an agent use only its own memory', 'nuclei/setMemory', 'Turns off the nucleus memory for that agent'),
-		operacao('Update', 'update', 'Rename a nucleus or switch its shared memory', 'nuclei/update', 'The shared memory switch turns the sharing of the whole nucleus on or off'),
+		operacao('Add Agent', 'addAgent', 'Put an agent in a nucleo', 'nucleo/setAgent', 'Same connection only. The agent starts using the nucleo memory'),
+		operacao('Create', 'create', 'Create an agent nucleo', 'nucleo/create', 'A group of agents of this connection that share the whole conversation. Owner key only'),
+		operacao('Delete', 'delete', 'Delete an agent nucleo', 'nucleo/delete', 'The agents stay, loose and with their own memory. No conversation is deleted'),
+		operacao('Get Many', 'getAll', 'Get many agent nucleos', 'nucleo/list', 'Who is in each nucleo and who uses its memory', 'nucleos'),
+		operacaoSemNucleo('Remove Agent', 'removeAgent', 'Take an agent out of its nucleo', 'nucleo/setAgent', 'The nucleo memory goes with it'),
+		operacao('Set Agent Memory', 'setMemory', 'Choose the memory an agent uses', 'nucleo/setMemory', 'Inside a nucleo the agent can use the nucleo memory or only its own. Outside, it can use the memory of a nucleo of the connection'),
+		operacaoSemNucleo('Use Own Memory Only', 'ownMemory', 'Make an agent use only its own memory', 'nucleo/setMemory', 'Turns off the nucleo memory for that agent'),
+		operacao('Update', 'update', 'Rename a nucleo or switch its shared memory', 'nucleo/update', 'The shared memory switch turns the sharing of the whole nucleo on or off'),
 	],
 	default: 'getAll',
 };
 
 const camposDeNucleo: INodeProperties[] = [
-	campoTexto('nucleus', ['create'], 'Name', 'name', 'Short name, up to 60 characters, like Store support', { required: true }),
-	campoSimNao('nucleus', ['create'], 'Shared Memory', 'shared_memory', 'Whether the agents of the nucleus share the whole conversation', true),
+	campoTexto('nucleo', ['create'], 'Name', 'name', 'Short name, up to 60 characters, like Store support', { required: true }),
+	campoSimNao('nucleo', ['create'], 'Shared Memory', 'shared_memory', 'Whether the agents of the nucleo share the whole conversation', true),
 	{
-		displayName: 'Nucleus Name or ID',
-		name: 'nucleus_id',
+		displayName: 'Nucleo Name or ID',
+		name: 'nucleo_id',
 		type: 'options',
-		typeOptions: lista('nuclei/list', 'nuclei', 'name', 'nucleus_id'),
+		typeOptions: lista('nucleo/list', 'nucleos', 'name', 'nucleo_id'),
 		required: true,
 		default: '',
-		description: `Agent nucleus. ${DINAMICA}.`,
-		displayOptions: mostrar('nucleus', ['update', 'delete', 'addAgent', 'setMemory']),
-		routing: { send: { type: 'body', property: 'nucleus_id' } },
+		description: `Agent nucleo. ${DINAMICA}.`,
+		displayOptions: mostrar('nucleo', ['update', 'delete', 'addAgent', 'setMemory']),
+		routing: { send: { type: 'body', property: 'nucleo_id' } },
 	},
 	{
 		displayName: 'Agent Name or ID',
@@ -3340,19 +3340,19 @@ const camposDeNucleo: INodeProperties[] = [
 		required: true,
 		default: '',
 		description: `AI agent of this connection. ${DINAMICA}.`,
-		displayOptions: mostrar('nucleus', ['addAgent', 'removeAgent', 'setMemory', 'ownMemory']),
+		displayOptions: mostrar('nucleo', ['addAgent', 'removeAgent', 'setMemory', 'ownMemory']),
 		routing: { send: { type: 'body', property: 'agent_id' } },
 	},
 	{
 		displayName: 'Changes',
-		name: 'nucleusChanges',
+		name: 'nucleoChanges',
 		type: 'collection',
 		placeholder: 'Add Change',
 		default: {},
-		displayOptions: mostrar('nucleus', ['update']),
+		displayOptions: mostrar('nucleo', ['update']),
 		options: [
 			{ displayName: 'Name', name: 'name', type: 'string', default: '', description: 'New name', routing: { send: { type: 'body', property: 'name' } } },
-			{ displayName: 'Shared Memory', name: 'shared_memory', type: 'boolean', default: true, description: 'Whether the agents of the nucleus share the whole conversation', routing: { send: { type: 'body', property: 'shared_memory' } } },
+			{ displayName: 'Shared Memory', name: 'shared_memory', type: 'boolean', default: true, description: 'Whether the agents of the nucleo share the whole conversation', routing: { send: { type: 'body', property: 'shared_memory' } } },
 		],
 	},
 ];
