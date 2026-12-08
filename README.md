@@ -27,7 +27,7 @@ Official guide: [Install community nodes](https://docs.n8n.io/integrations/commu
 
 Choose the events and activate the workflow. On activation, the node registers an outgoing webhook on the connection,
 named `n8n: <workflow name>`; on deactivation, it deletes it. In the ZAPZ **Webhooks** screen it shows the
-"Criado pela API" badge.
+"Criado pela API" (Created by API) badge.
 
 | Event | When |
 | --- | --- |

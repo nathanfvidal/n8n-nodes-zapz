@@ -36,9 +36,9 @@ const rotas = [
 	['message', 'sendCtaUrl', 'POST', 'message/sendCTAUrl', { ctaText: 'text', url: 'url', displayText: 'displayText' }],
 	['message', 'react', 'POST', 'message/sendReaction', { messageId: 'key.id', reaction: 'reaction', number: 'number' }],
 	['message', 'delete', 'DELETE', 'chat/deleteMessage', { messageId: 'messageId', number: 'number' }],
-	['message', 'getAll', 'POST', 'chat/findMessages', { number: 'number', limit: 'limit', offset: 'offset' }],
+	['message', 'getAll', 'POST', 'chat/findMessages', { number: 'number', limit: 'limit' }],
 	['message', 'getMedia', 'POST', 'chat/getBase64FromMediaMessage', { messageId: 'message.key.id' }],
-	['chat', 'sendPresence', 'POST', 'chat/sendPresence', { number: 'number', presence: 'presence', delay: 'delay' }],
+	['chat', 'sendPresence', 'POST', 'chat/sendPresence', { number: 'number', presence: 'presence' }],
 	['form', 'list', 'GET', 'forms/list', {}],
 	['form', 'responses', 'POST', 'forms/responses', { formId: 'formulario_id', limit: 'limit' }],
 	['template', 'list', 'GET', 'business/getTemplates', {}],
@@ -248,7 +248,7 @@ test('batch E collections send the API fields', () => {
 	assert.deepEqual(colecao('redirectLinkFields'), ['active', 'connection_ids', 'message']);
 	assert.deepEqual(colecao('linkUpdateFields'), ['active', 'connection_ids', 'expires_at', 'message', 'name', 'tags', 'usage_limit']);
 	assert.deepEqual(colecao('productUpdateFields'), ['active', 'category', 'currency', 'description', 'name', 'price']);
-	assert.deepEqual(colecao('productFilters'), ['active', 'limit', 'offset', 'search']);
+	assert.deepEqual(colecao('productFilters'), ['active', 'search']);
 	assert.deepEqual(colecao('formUpdateFields'), ['definition', 'message', 'name', 'valid_hours']);
 	const fonte = props.filter((p) => p.displayOptions?.show?.source);
 	assert.deepEqual(fonte.map((p) => [p.name, p.routing.send.property, p.displayOptions.show.source[0]]).sort(), [['base64', 'base64', 'base64'], ['url', 'url', 'url']]);
@@ -405,10 +405,10 @@ test('0.10.0 collections send the API fields', () => {
 	assert.deepEqual(colecao('catalogFields'), ['bodyText', 'catalogId', 'footerText', 'sections', 'thumbnailProductRetailerId']);
 	assert.deepEqual(colecao('flowFields'), ['flowAction', 'flowActionPayload', 'flowCta', 'flowToken', 'footer', 'screenId', 'text']);
 	assert.deepEqual(colecao('chatUpdateFields'), ['ai_memory', 'bot_active', 'contact_name', 'is_archived', 'is_pinned', 'notes', 'status', 'tags']);
-	assert.deepEqual(colecao('chatListOptions'), ['limit', 'offset', 'where']);
+	assert.deepEqual(colecao('chatListOptions'), ['where']);
 	assert.deepEqual(colecao('profileFields'), ['about', 'address', 'description', 'email', 'vertical', 'websites']);
 	assert.deepEqual(colecao('campaignFields'), ['batchInterval', 'batchSize', 'filterOptout', 'maxBlockRate', 'scheduledAt', 'startImmediately', 'templateLanguage', 'ttlSeconds', 'useMarketingApi', 'variableMapping']);
-	assert.deepEqual(colecao('campaignFilters'), ['limit', 'status']);
+	assert.deepEqual(colecao('campaignFilters'), ['status']);
 });
 
 const rotasDoLoteI = [
@@ -474,4 +474,51 @@ test('contact create and update send the custom fields as an object', () => {
 		assert.equal(f.routing.send.property, 'custom_fields', nome);
 		assert.match(f.routing.send.value, /JSON\.parse/, nome);
 	}
+});
+
+// n8n review (2026-12-08): list operations page for the user, and optional fields live in collections.
+const listasComPaginas = [
+	['message', 'getAll'], ['workflow', 'getExecutions'], ['product', 'getAll'], ['contact', 'getAll'],
+	['chat', 'getAll'], ['form', 'responses'], ['deal', 'getAll'], ['campaign', 'getAll'],
+];
+for (const [recurso, op] of listasComPaginas) {
+	test(`${recurso} ${op} has Return All and a Limit that shows only while Return All is off`, () => {
+		const todos = campo('returnAll', recurso, op);
+		const limite = campo('limit', recurso, op);
+		assert.ok(todos, 'no Return All');
+		assert.equal(todos.description, 'Whether to return all results or only up to a given limit');
+		assert.ok(limite, 'no Limit');
+		assert.deepEqual(limite.displayOptions.show.returnAll, [false]);
+		assert.equal(limite.routing.send.property, 'limit');
+		// no Offset or next_offset field is left for the person to fill in
+		assert.equal(campo('offset', recurso, op), undefined);
+	});
+}
+
+test('Return All follows the pages inside the node for every paged list', () => {
+	for (const [recurso, op] of listasComPaginas.filter(([r]) => r !== 'campaign')) {
+		const todos = campo('returnAll', recurso, op);
+		assert.equal(todos.routing.send.paginate, '={{ $value }}');
+		assert.equal(typeof todos.routing.operations.pagination, 'function');
+	}
+});
+
+test('CSAT Get Many keeps only Limit (the API has no paging for it)', () => {
+	assert.equal(campo('returnAll', 'csat', 'getAll'), undefined);
+});
+
+test('Send Template keeps Language and Components out of the top level', () => {
+	assert.equal(campo('language', 'message', 'sendTemplate'), undefined);
+	assert.equal(campo('components', 'message', 'sendTemplate'), undefined);
+	const opcoes = props.find((p) => p.name === 'templateOptions');
+	assert.equal(opcoes.type, 'collection');
+	assert.deepEqual(opcoes.options.map((o) => o.routing.send.property).sort(), ['components', 'language']);
+	const presenca = props.find((p) => p.name === 'presenceOptions');
+	assert.deepEqual(presenca.options.map((o) => o.routing.send.property), ['delay']);
+	assert.equal(campo('delay', 'chat', 'sendPresence'), undefined);
+});
+
+test('placeholders are in English', () => {
+	const texto = JSON.stringify(props);
+	assert.ok(!texto.includes('"Abrir"') && !texto.includes('Retorno'));
 });

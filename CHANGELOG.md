@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- Get Many operations of Message, Chat, Contact, Deal, Product and Workflow (Get Executions) now have Return All and Limit. With Return All on, the node follows the pages itself, so the Offset field is gone, and so is copying next_offset from one page to the next.
+- Form Get Responses has Return All and Limit too (it pages by answer date). Its output is now one item per response instead of one item holding the list.
+- Campaign Get Many has Return All and Limit. CSAT Get Many keeps Limit only (the ZAPZ API returns up to 200 answers and has no paging for it).
+- Send Template: Language and Components (JSON) moved into Options. Send Typing: Duration (Ms) moved into Options.
+- Placeholders of Button Text and Labels are in English now.
+
 ## 0.11.0
 
 - New resources Custom Field and Segment: create, edit and delete the custom fields of contacts and deals, and the saved

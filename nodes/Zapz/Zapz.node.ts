@@ -1,4 +1,6 @@
 import type {
+	DeclarativeRestApiSettings,
+	IExecutePaginationFunctions,
 	IExecuteSingleFunctions,
 	IHttpRequestOptions,
 	IN8nHttpFullResponse,
@@ -10,6 +12,7 @@ import type {
 	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes } from 'n8n-workflow';
+import { paginarPorData, paginarPorOffset } from './paginacao';
 
 // Routes and fields from the ZAPZ API v2 reference (usezapz.com/docs, Endpoints). The path is
 // {base}/{controller}/{action}/{instance}; the instance comes from the credential, since each key belongs to one connection.
@@ -59,6 +62,32 @@ const idDe = (displayName: string, name: string, resource: string, operation: st
 	displayOptions: mostrar(resource, operation),
 	routing: { send: { type: 'body', property: name } },
 });
+
+type Paginador = (this: IExecutePaginationFunctions, requestOptions: DeclarativeRestApiSettings.ResultOptions) => Promise<INodeExecutionData[]>;
+
+// Return All + Limit pair. Limit only shows (and is only sent) while Return All is off. A route that already returns
+// the whole list when no limit is sent passes no paginator: Return All then just leaves the limit out.
+const paginacao = (resource: string, operation: string[], paginador?: Paginador, maximo = 500): INodeProperties[] => [
+	{
+		displayName: 'Return All',
+		name: 'returnAll',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to return all results or only up to a given limit',
+		displayOptions: mostrar(resource, operation),
+		routing: paginador ? { send: { paginate: '={{ $value }}' }, operations: { pagination: paginador } } : undefined,
+	},
+	{
+		displayName: 'Limit',
+		name: 'limit',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: maximo },
+		default: 50,
+		description: 'Max number of results to return',
+		displayOptions: { show: { resource: [resource], operation, returnAll: [false] } },
+		routing: { send: { type: 'body', property: 'limit' } },
+	},
+];
 
 const recursos: INodeProperties = {
 	displayName: 'Resource',
@@ -447,28 +476,36 @@ const camposDeMensagem: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'name' } },
 	},
 	{
-		displayName: 'Language',
-		name: 'language',
-		type: 'string',
-		default: 'pt_BR',
-		description: 'Template language code',
+		displayName: 'Options',
+		name: 'templateOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
 		displayOptions: mostrar('message', ['sendTemplate']),
-		routing: { send: { type: 'body', property: 'language' } },
-	},
-	{
-		displayName: 'Components (JSON)',
-		name: 'components',
-		type: 'json',
-		default: '[]',
-		description: 'Template components with the variables, in Meta format',
-		displayOptions: mostrar('message', ['sendTemplate']),
-		routing: {
-			send: {
-				type: 'body',
-				property: 'components',
-				value: '={{ typeof $value === "string" ? JSON.parse($value || "[]") : $value }}',
+		options: [
+			{
+				displayName: 'Components (JSON)',
+				name: 'components',
+				type: 'json',
+				default: '[]',
+				description: 'Template components with the variables, in Meta format',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'components',
+						value: '={{ typeof $value === "string" ? JSON.parse($value || "[]") : $value }}',
+					},
+				},
 			},
-		},
+			{
+				displayName: 'Language',
+				name: 'language',
+				type: 'string',
+				default: 'pt_BR',
+				description: 'Template language code',
+				routing: { send: { type: 'body', property: 'language' } },
+			},
+		],
 	},
 	{
 		displayName: 'Text',
@@ -589,26 +626,7 @@ const camposDeMensagem: INodeProperties[] = [
 			},
 		],
 	},
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		typeOptions: { minValue: 1, maxValue: 500 },
-		default: 50,
-		description: 'Max number of results to return',
-		displayOptions: mostrar('message', ['getAll']),
-		routing: { send: { type: 'body', property: 'limit' } },
-	},
-	{
-		displayName: 'Offset',
-		name: 'offset',
-		type: 'number',
-		typeOptions: { minValue: 0 },
-		default: 0,
-		description: 'How many messages to skip, from newest to oldest',
-		displayOptions: mostrar('message', ['getAll']),
-		routing: { send: { type: 'body', property: 'offset' } },
-	},
+	...paginacao('message', ['getAll'], paginarPorOffset),
 	{
 		displayName: 'Message ID',
 		name: 'messageId',
@@ -887,14 +905,23 @@ const camposDeConversa: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'presence' } },
 	},
 	{
-		displayName: 'Duration (Ms)',
-		name: 'delay',
-		type: 'number',
-		typeOptions: { minValue: 0, maxValue: 25000 },
-		default: 3000,
-		description: 'How long to show it, in milliseconds (QR Code connections)',
+		displayName: 'Options',
+		name: 'presenceOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
 		displayOptions: mostrar('chat', ['sendPresence']),
-		routing: { send: { type: 'body', property: 'delay' } },
+		options: [
+			{
+				displayName: 'Duration (Ms)',
+				name: 'delay',
+				type: 'number',
+				typeOptions: { minValue: 0, maxValue: 25000 },
+				default: 3000,
+				description: 'How long to show it, in milliseconds (QR Code connections)',
+				routing: { send: { type: 'body', property: 'delay' } },
+			},
+		],
 	},
 	{
 		displayName: 'Agent Active',
@@ -973,7 +1000,7 @@ const operacoesDeFormulario: INodeProperties = {
 			name: 'Get Responses',
 			value: 'responses',
 			action: 'Get the responses of a form',
-			routing: { request: { method: 'POST', url: rota('forms/responses') } },
+			routing: { request: { method: 'POST', url: rota('forms/responses') }, output: { postReceive: [{ type: 'rootProperty', properties: { property: 'respostas' } }] } },
 		},
 		{
 			name: 'Publish',
@@ -1029,16 +1056,7 @@ const camposDeFormulario: INodeProperties[] = [
 	},
 ];
 
-camposDeFormulario.push({
-	displayName: 'Limit',
-	name: 'limit',
-	type: 'number',
-	typeOptions: { minValue: 1, maxValue: 100 },
-	default: 50,
-	description: 'Max number of results to return',
-	displayOptions: mostrar('form', ['responses']),
-	routing: { send: { type: 'body', property: 'limit' } },
-});
+camposDeFormulario.push(...paginacao('form', ['responses'], paginarPorData, 100));
 
 const operacoesDeModelo: INodeProperties = {
 	displayName: 'Operation',
@@ -1250,16 +1268,7 @@ const camposDeNegocio: INodeProperties[] = [
 			etapa(false),
 		],
 	},
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		typeOptions: { minValue: 1, maxValue: 500 },
-		default: 50,
-		description: 'Max number of results to return',
-		displayOptions: mostrar('deal', ['getAll']),
-		routing: { send: { type: 'body', property: 'limit' } },
-	},
+	...paginacao('deal', ['getAll'], paginarPorOffset),
 	{
 		displayName: 'Days',
 		name: 'days',
@@ -1686,6 +1695,7 @@ const camposDeFluxo: INodeProperties[] = [
 			{ displayName: 'Data (JSON)', name: 'data', type: 'json', default: '{}', description: 'Values the workflow can read, up to 20 kB', routing: { send: { type: 'body', property: 'data', value: json('{}') } } },
 		],
 	},
+	...paginacao('workflow', ['getExecutions'], paginarPorOffset, 100),
 	{
 		displayName: 'Filters',
 		name: 'executionFilters',
@@ -1695,8 +1705,6 @@ const camposDeFluxo: INodeProperties[] = [
 		displayOptions: mostrar('workflow', ['getExecutions']),
 		options: [
 			{ displayName: 'Days', name: 'days', type: 'number', typeOptions: { minValue: 1, maxValue: 90 }, default: 7, description: 'How many days back', routing: { send: { type: 'body', property: 'days' } } },
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 100 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
-			{ displayName: 'Offset', name: 'offset', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'How many executions to skip', routing: { send: { type: 'body', property: 'offset' } } },
 			{
 				displayName: 'Status',
 				name: 'status',
@@ -1850,6 +1858,7 @@ const camposDeProduto: INodeProperties[] = [
 			{ displayName: 'Price', name: 'price', type: 'number', typeOptions: { minValue: 0, numberPrecision: 2 }, default: 0, routing: { send: { type: 'body', property: 'price' } } },
 		],
 	},
+	...paginacao('product', ['getAll'], paginarPorOffset, 200),
 	{
 		displayName: 'Filters',
 		name: 'productFilters',
@@ -1859,8 +1868,6 @@ const camposDeProduto: INodeProperties[] = [
 		displayOptions: mostrar('product', ['getAll']),
 		options: [
 			{ displayName: 'Active', name: 'active', type: 'boolean', default: true, description: 'Whether to return only active (on) or only inactive (off) products', routing: { send: { type: 'body', property: 'active' } } },
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 200 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
-			{ displayName: 'Offset', name: 'offset', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'How many products to skip', routing: { send: { type: 'body', property: 'offset' } } },
 			{ displayName: 'Search', name: 'search', type: 'string', default: '', description: 'Part of the name', routing: { send: { type: 'body', property: 'search' } } },
 		],
 	},
@@ -2106,6 +2113,7 @@ const camposDeContatoNovos: INodeProperties[] = [
 		displayOptions: mostrar('contact', ['import']),
 		routing: { send: { type: 'body', property: 'contacts', value: json('[]') } },
 	},
+	...paginacao('contact', ['getAll'], paginarPorOffset),
 	{
 		displayName: 'Filters',
 		name: 'contactFilters',
@@ -2114,8 +2122,6 @@ const camposDeContatoNovos: INodeProperties[] = [
 		default: {},
 		displayOptions: mostrar('contact', ['getAll']),
 		options: [
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 500 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
-			{ displayName: 'Offset', name: 'offset', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'Use next_offset from the previous page', routing: { send: { type: 'body', property: 'offset' } } },
 			{ displayName: 'Search', name: 'busca', type: 'string', default: '', description: 'Name, phone, email or company', routing: { send: { type: 'body', property: 'busca' } } },
 		],
 	},
@@ -2800,7 +2806,7 @@ const camposDeMensagemNovos: INodeProperties[] = [
 		displayOptions: mostrar('message', ['sendFlow']),
 		options: [
 			{ displayName: 'Body Text', name: 'text', type: 'string', default: '', routing: corpo('text') },
-			{ displayName: 'Button Text', name: 'flowCta', type: 'string', default: '', placeholder: 'Abrir', routing: corpo('flowCta') },
+			{ displayName: 'Button Text', name: 'flowCta', type: 'string', default: '', placeholder: 'Open', routing: corpo('flowCta') },
 			{
 				displayName: 'Flow Action',
 				name: 'flowAction',
@@ -2848,6 +2854,7 @@ const camposDeMensagemNovos: INodeProperties[] = [
 
 const camposDeConversaH: INodeProperties[] = [
 	{ displayName: 'Archive', name: 'archive', type: 'boolean', default: true, description: 'Whether to archive the chat (off unarchives it)', displayOptions: mostrar('chat', ['archive']), routing: corpo('archive') },
+	...paginacao('chat', ['getAll'], paginarPorOffset),
 	{
 		displayName: 'Options',
 		name: 'chatListOptions',
@@ -2857,8 +2864,6 @@ const camposDeConversaH: INodeProperties[] = [
 		displayOptions: mostrar('chat', ['getAll']),
 		options: [
 			{ displayName: 'Filter (JSON)', name: 'where', type: 'json', default: '{}', description: 'For one chat: {"remoteJid":"5511999999999@s.whatsapp.net"}', routing: { send: { type: 'body', property: 'where', value: json('{}') } } },
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 500 }, default: 50, description: 'Max number of results to return', routing: corpo('limit') },
-			{ displayName: 'Offset', name: 'offset', type: 'number', typeOptions: { minValue: 0 }, default: 0, description: 'How many chats to skip, newest first', routing: corpo('offset') },
 		],
 	},
 	{
@@ -2873,7 +2878,7 @@ const camposDeConversaH: INodeProperties[] = [
 			{ displayName: 'AI Memory', name: 'ai_memory', type: 'string', typeOptions: { rows: 3 }, default: '', description: 'What the AI agent remembers about the customer', routing: corpo('ai_memory') },
 			{ displayName: 'Archived', name: 'is_archived', type: 'boolean', default: false, description: 'Whether the chat is archived', routing: corpo('is_archived') },
 			{ displayName: 'Contact Name', name: 'contact_name', type: 'string', default: '', description: '1 to 120 characters. Changes the contact everywhere.', routing: corpo('contact_name') },
-			{ displayName: 'Labels', name: 'tags', type: 'string', default: '', placeholder: 'VIP, Retorno', description: 'Comma-separated. Replaces the current labels.', routing: { send: { type: 'body', property: 'tags', value: textos } } },
+			{ displayName: 'Labels', name: 'tags', type: 'string', default: '', placeholder: 'VIP, Follow-up', description: 'Comma-separated. Replaces the current labels.', routing: { send: { type: 'body', property: 'tags', value: textos } } },
 			{ displayName: 'Notes', name: 'notes', type: 'string', typeOptions: { rows: 3 }, default: '', routing: corpo('notes') },
 			{ displayName: 'Pinned', name: 'is_pinned', type: 'boolean', default: false, description: 'Whether the chat is pinned to the top', routing: corpo('is_pinned') },
 			{
@@ -3017,6 +3022,7 @@ const camposDeCampanha: INodeProperties[] = [
 			{ displayName: 'Variable Mapping (JSON)', name: 'variableMapping', type: 'json', default: '{}', description: 'Which contact variable fills each template variable', routing: { send: { type: 'body', property: 'variableMapping', value: json('{}') } } },
 		],
 	},
+	...paginacao('campaign', ['getAll']),
 	{
 		displayName: 'Filters',
 		name: 'campaignFilters',
@@ -3025,7 +3031,6 @@ const camposDeCampanha: INodeProperties[] = [
 		default: {},
 		displayOptions: mostrar('campaign', ['getAll']),
 		options: [
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 500 }, default: 50, description: 'Max number of results to return', routing: corpo('limit') },
 			{
 				displayName: 'Status',
 				name: 'status',
