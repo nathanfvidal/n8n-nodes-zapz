@@ -67,6 +67,7 @@ const recursos: INodeProperties = {
 	noDataExpression: true,
 	options: [
 		{ name: 'Ad Spend', value: 'adSpend' },
+		{ name: 'Agent Nucleus', value: 'nucleus' },
 		{ name: 'AI Agent', value: 'agent' },
 		{ name: 'Appointment', value: 'appointment' },
 		{ name: 'Auto Reply', value: 'autoReply' },
@@ -78,6 +79,7 @@ const recursos: INodeProperties = {
 		{ name: 'Connection', value: 'connection' },
 		{ name: 'Contact', value: 'contact' },
 		{ name: 'CSAT', value: 'csat' },
+		{ name: 'Custom Field', value: 'customField' },
 		{ name: 'Deal', value: 'deal' },
 		{ name: 'Follow-Up', value: 'followUp' },
 		{ name: 'Form', value: 'form' },
@@ -92,9 +94,11 @@ const recursos: INodeProperties = {
 		{ name: 'Metric', value: 'metrics' },
 		{ name: 'Note', value: 'note' },
 		{ name: 'Notification', value: 'notification' },
+		{ name: 'Panel Name', value: 'panelName' },
 		{ name: 'Pix Charge', value: 'pixCharge' },
 		{ name: 'Product', value: 'product' },
 		{ name: 'Quick Reply', value: 'quickReply' },
+		{ name: 'Segment', value: 'segment' },
 		{ name: 'Task', value: 'task' },
 		{ name: 'Team', value: 'team' },
 		{ name: 'Template', value: 'template' },
@@ -159,6 +163,9 @@ const quemResponde: INodeProperties = {
 
 // JSON parameter sent as an object (accepts text or an object from an expression).
 const json = (vazio: string) => `={{ typeof $value === "string" ? JSON.parse($value || "${vazio}") : $value }}`;
+const vazioVira = '={{ $value === "" || $value === null ? undefined : $value }}';
+const jsonOpcional = '={{ $value === "" || $value === "{}" || $value === "[]" ? undefined : (typeof $value === "string" ? JSON.parse($value) : $value) }}';
+const csv = '={{ $value ? String($value).split(",").map((t) => t.trim()).filter((t) => t) : undefined }}';
 
 const operacoesDeMensagem: INodeProperties = {
 	displayName: 'Operation',
@@ -1989,6 +1996,7 @@ const camposDoContato: INodeProperties[] = [
 	{ displayName: 'Company Name', name: 'company_name', type: 'string', default: '', routing: { send: { type: 'body', property: 'company_name' } } },
 	{ displayName: 'Complement', name: 'address_complement', type: 'string', default: '', routing: { send: { type: 'body', property: 'address_complement' } } },
 	{ displayName: 'Country', name: 'country', type: 'string', default: '', routing: { send: { type: 'body', property: 'country' } } },
+	{ displayName: 'Custom Fields (JSON)', name: 'custom_fields', type: 'json', default: '{}', description: 'Values of the custom fields you created, as key and value. On update, fields sent are merged and a null value removes the field.', routing: { send: { type: 'body', property: 'custom_fields', value: json('{}') } } },
 	{
 		displayName: 'Decision Role',
 		name: 'decision_role',
@@ -2974,11 +2982,20 @@ const camposDeCampanha: INodeProperties[] = [
 		displayName: 'Contacts (JSON)',
 		name: 'campaignContacts',
 		type: 'json',
-		required: true,
 		default: '[{"phone":"5511999999999","variables":{"nome":"Ana"}}]',
-		description: 'Phone with country code (8 to 15 digits) and the template variables. A repeated phone goes once.',
+		description: 'Phone with country code (8 to 15 digits) and the template variables. A repeated phone goes once. Leave as an empty list when you use a saved segment',
 		displayOptions: mostrar('campaign', ['create', 'addContacts']),
 		routing: { send: { type: 'body', property: 'contacts', value: json('[]') } },
+	},
+	{
+		displayName: 'Segment Name or ID',
+		name: 'segment_id',
+		type: 'options',
+		typeOptions: lista('segments/list', 'segments', 'name', 'segment_id'),
+		default: '',
+		description: `Saved segment: its contacts join the list, with name, first name and each custom field as template variables. ${DINAMICA}.`,
+		displayOptions: mostrar('campaign', ['create', 'addContacts']),
+		routing: { send: { type: 'body', property: 'segment_id', value: vazioVira } },
 	},
 	{
 		displayName: 'Additional Fields',
@@ -3057,6 +3074,289 @@ const operacoesDeConexao: INodeProperties = {
 	],
 	default: 'getState',
 };
+
+// ── Batch I (0.11.0): custom fields, segments, panel names and agent nuclei. Every call is POST with the API v2 field names. ──
+const campoTexto = (
+	resource: string, operation: string[], displayName: string, name: string, description: string,
+	o: { required?: boolean; property?: string; placeholder?: string; default?: string; conversao?: string } = {},
+): INodeProperties => ({
+	displayName,
+	name,
+	type: 'string',
+	required: o.required ?? false,
+	default: '',
+	...(o.default ? { default: o.default } : {}),
+	...(o.placeholder ? { placeholder: o.placeholder } : {}),
+	description,
+	displayOptions: mostrar(resource, operation),
+	routing: { send: { type: 'body', property: o.property ?? name, ...(o.conversao ? { value: o.conversao } : o.required ? {} : { value: vazioVira }) } },
+});
+
+const campoJson = (
+	resource: string, operation: string[], displayName: string, name: string, description: string,
+	vazio: string, property?: string, required = false,
+): INodeProperties => ({
+	displayName,
+	name,
+	type: 'json',
+	required,
+	default: vazio,
+	description,
+	displayOptions: mostrar(resource, operation),
+	routing: { send: { type: 'body', property: property ?? name, value: required ? json(vazio) : jsonOpcional } },
+});
+
+const campoNumero = (resource: string, operation: string[], displayName: string, name: string, description: string, padrao: number): INodeProperties => ({
+	displayName,
+	name,
+	type: 'number',
+	default: padrao,
+	description,
+	displayOptions: mostrar(resource, operation),
+	routing: { send: { type: 'body', property: name } },
+});
+
+const campoSimNao = (resource: string, operation: string[], displayName: string, name: string, description: string, padrao: boolean): INodeProperties => ({
+	displayName,
+	name,
+	type: 'boolean',
+	default: false,
+	...(padrao ? { default: true } : {}),
+	description,
+	displayOptions: mostrar(resource, operation),
+	routing: { send: { type: 'body', property: name } },
+});
+
+// Remove: the API takes nucleus_id as null to take an agent out of a nucleus, or to give it only its own memory.
+async function semNucleo(this: IExecuteSingleFunctions, opcoes: IHttpRequestOptions): Promise<IHttpRequestOptions> {
+	opcoes.body = { ...((opcoes.body ?? {}) as JsonObject), nucleus_id: null };
+	return opcoes;
+}
+const operacaoSemNucleo = (name: string, value: string, action: string, caminho: string, description: string): INodePropertyOptions => ({
+	name,
+	value,
+	action,
+	description,
+	routing: { request: { method: 'POST' as const, url: rota(caminho) }, send: { preSend: [semNucleo] } },
+});
+
+// Custom Field
+const operacoesDeCampo: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['customField'] } },
+	options: [
+		operacao('Create', 'create', 'Create a custom field', 'fields/create', 'Field for contacts or deals. Up to 50 per kind. Owner key only'),
+		operacao('Delete', 'delete', 'Delete a custom field', 'fields/delete', 'Also removes the value from every contact. Owner key only'),
+		operacao('Get Many', 'getAll', 'Get many custom fields', 'fields/list', 'Fields the account created for contacts and deals', 'fields'),
+		operacao('Update', 'update', 'Update a custom field', 'fields/update', 'Name, options or position. The key and the type do not change. Owner key only'),
+	],
+	default: 'getAll',
+};
+
+const camposDeCampo: INodeProperties[] = [
+	campoTexto('customField', ['create'], 'Label', 'label', 'Name shown on screen, up to 60 characters', { required: true }),
+	{
+		displayName: 'Label',
+		name: 'labelEdit',
+		type: 'string',
+		default: '',
+		description: 'New name',
+		displayOptions: mostrar('customField', ['update']),
+		routing: { send: { type: 'body', property: 'label', value: vazioVira } },
+	},
+	{
+		displayName: 'Type',
+		name: 'field_type',
+		type: 'options',
+		options: [
+			{ name: 'Boolean (Yes or No)', value: 'boolean' },
+			{ name: 'Date', value: 'date' },
+			{ name: 'Multi Select', value: 'multiselect' },
+			{ name: 'Number', value: 'number' },
+			{ name: 'Select (One Option)', value: 'select' },
+			{ name: 'Text', value: 'text' },
+		],
+		default: 'text',
+		displayOptions: mostrar('customField', ['create']),
+		routing: { send: { type: 'body', property: 'field_type' } },
+	},
+	{
+		displayName: 'Applies To',
+		name: 'scope',
+		type: 'options',
+		options: [
+			{ name: 'Contact', value: 'contact' },
+			{ name: 'Deal', value: 'deal' },
+		],
+		default: 'contact',
+		displayOptions: mostrar('customField', ['create']),
+		routing: { send: { type: 'body', property: 'scope' } },
+	},
+	{
+		displayName: 'Applies To',
+		name: 'scopeFilter',
+		type: 'options',
+		options: [
+			{ name: 'Contact', value: 'contact' },
+			{ name: 'Deal', value: 'deal' },
+			{ name: 'Both', value: '' },
+		],
+		default: '',
+		displayOptions: mostrar('customField', ['getAll']),
+		routing: { send: { type: 'body', property: 'scope', value: vazioVira } },
+	},
+	campoTexto('customField', ['create'], 'Key', 'key', 'Lowercase letters, numbers and _, up to 40. Empty makes it from the label'),
+	{
+		displayName: 'Options (Comma Separated)',
+		name: 'fieldOptions',
+		type: 'string',
+		default: '',
+		placeholder: 'Silver, Gold',
+		description: 'Choices of a select or multi select field',
+		displayOptions: mostrar('customField', ['create', 'update']),
+		routing: { send: { type: 'body', property: 'options', value: csv } },
+	},
+	{
+		displayName: 'Field Name or ID',
+		name: 'field_id',
+		type: 'options',
+		typeOptions: lista('fields/list', 'fields', 'label', 'field_id'),
+		required: true,
+		default: '',
+		description: `Custom field. ${DINAMICA}.`,
+		displayOptions: mostrar('customField', ['update', 'delete']),
+		routing: { send: { type: 'body', property: 'field_id' } },
+	},
+	campoTexto('customField', ['update'], 'Position', 'sort_order', 'Order on screen, from 0 to 10000. Empty keeps it', { conversao: '={{ $value === "" ? undefined : Number($value) }}' }),
+];
+
+// Segment
+const operacoesDeSegmento: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['segment'] } },
+	options: [
+		operacao('Create', 'create', 'Create a contact segment', 'segments/create', 'A saved group of contacts by filters, ready to use in a campaign. Up to 100'),
+		operacao('Delete', 'delete', 'Delete a segment', 'segments/delete', 'Contacts and campaigns already created with it do not change'),
+		operacao('Get', 'get', 'Get a segment', 'segments/get', 'The segment and how many contacts are in it now'),
+		operacao('Get Contacts', 'getContacts', 'Get the contacts of a segment', 'segments/contacts', 'Who is in the segment now, or a preview of filters not saved yet', 'contacts'),
+		operacao('Get Many', 'getAll', 'Get many segments', 'segments/list', 'Segments saved in Contacts, with the filters and a text summary', 'segments'),
+		operacao('Update', 'update', 'Update a segment', 'segments/update', 'Name, filters or both'),
+	],
+	default: 'getAll',
+};
+
+const filtrosDoSegmento = 'Filters, all together: etiquetas, temperaturas (frio, morno, quente), origens, instance_id, conversou_dias, sem_conversa_dias, etapas, cidade, tipo (person or company) and campos ([{ "chave", "op": "igual|contem|preenchido|vazio", "valor" }])';
+const camposDeSegmento: INodeProperties[] = [
+	campoTexto('segment', ['create'], 'Name', 'name', 'Name, up to 60 characters, unique in the account', { required: true }),
+	campoTexto('segment', ['update'], 'Name', 'nameEdit', 'New name', { property: 'name' }),
+	{
+		displayName: 'Segment Name or ID',
+		name: 'segment_id',
+		type: 'options',
+		typeOptions: lista('segments/list', 'segments', 'name', 'segment_id'),
+		required: true,
+		default: '',
+		description: `Saved segment. ${DINAMICA}.`,
+		displayOptions: mostrar('segment', ['update', 'delete', 'get']),
+		routing: { send: { type: 'body', property: 'segment_id' } },
+	},
+	{
+		displayName: 'Segment Name or ID',
+		name: 'segmentOrPreview',
+		type: 'options',
+		typeOptions: lista('segments/list', 'segments', 'name', 'segment_id'),
+		default: '',
+		description: `Saved segment. Leave empty to preview the filters below. ${DINAMICA}.`,
+		displayOptions: mostrar('segment', ['getContacts']),
+		routing: { send: { type: 'body', property: 'segment_id', value: vazioVira } },
+	},
+	campoJson('segment', ['create', 'update', 'getContacts'], 'Filters (JSON)', 'filters', filtrosDoSegmento, '{}'),
+	campoNumero('segment', ['getContacts'], 'Limit', 'limit', 'From 1 to 5000', 100),
+];
+
+// Panel Name
+const operacoesDeNomeDoPainel: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['panelName'] } },
+	options: [
+		operacao('Get', 'get', 'Get the panel names', 'account/getLabels', 'Names the account gave to the menu tabs and groups. A missing key uses the default name'),
+		operacao('Set', 'set', 'Set the panel names', 'account/setLabels', 'Replaces the previous names for the whole team. An empty object goes back to the defaults. Owner key only'),
+	],
+	default: 'get',
+};
+
+const camposDeNomeDoPainel: INodeProperties[] = [
+	campoJson('panelName', ['set'], 'Names (JSON)', 'labels', 'Object of key and name, up to 32 characters each, like { "aba.crm": "Sales", "aba.agenda": "Appointments" }. Groups: grupo.main, grupo.marketing, grupo.automation. Tabs: aba.overview, aba.inbox, aba.handoff, aba.metrics, aba.crm, aba.contacts, aba.agenda, aba.campaigns, aba.links, aba.templates, aba.forms, aba.media-library, aba.ai-agent, aba.treino, aba.flow-automations, aba.integrations', '{}', undefined, true),
+];
+
+// Agent Nucleus
+const operacoesDeNucleo: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['nucleus'] } },
+	options: [
+		operacao('Add Agent', 'addAgent', 'Put an agent in a nucleus', 'nuclei/setAgent', 'Same connection only. The agent starts using the nucleus memory'),
+		operacao('Create', 'create', 'Create an agent nucleus', 'nuclei/create', 'A group of agents of this connection that share the whole conversation. Owner key only'),
+		operacao('Delete', 'delete', 'Delete an agent nucleus', 'nuclei/delete', 'The agents stay, loose and with their own memory. No conversation is deleted'),
+		operacao('Get Many', 'getAll', 'Get many agent nuclei', 'nuclei/list', 'Who is in each nucleus and who uses its memory', 'nuclei'),
+		operacaoSemNucleo('Remove Agent', 'removeAgent', 'Take an agent out of its nucleus', 'nuclei/setAgent', 'The nucleus memory goes with it'),
+		operacao('Set Agent Memory', 'setMemory', 'Choose the memory an agent uses', 'nuclei/setMemory', 'Inside a nucleus the agent can use the nucleus memory or only its own. Outside, it can use the memory of a nucleus of the connection'),
+		operacaoSemNucleo('Use Own Memory Only', 'ownMemory', 'Make an agent use only its own memory', 'nuclei/setMemory', 'Turns off the nucleus memory for that agent'),
+		operacao('Update', 'update', 'Rename a nucleus or switch its shared memory', 'nuclei/update', 'The shared memory switch turns the sharing of the whole nucleus on or off'),
+	],
+	default: 'getAll',
+};
+
+const camposDeNucleo: INodeProperties[] = [
+	campoTexto('nucleus', ['create'], 'Name', 'name', 'Short name, up to 60 characters, like Store support', { required: true }),
+	campoSimNao('nucleus', ['create'], 'Shared Memory', 'shared_memory', 'Whether the agents of the nucleus share the whole conversation', true),
+	{
+		displayName: 'Nucleus Name or ID',
+		name: 'nucleus_id',
+		type: 'options',
+		typeOptions: lista('nuclei/list', 'nuclei', 'name', 'nucleus_id'),
+		required: true,
+		default: '',
+		description: `Agent nucleus. ${DINAMICA}.`,
+		displayOptions: mostrar('nucleus', ['update', 'delete', 'addAgent', 'setMemory']),
+		routing: { send: { type: 'body', property: 'nucleus_id' } },
+	},
+	{
+		displayName: 'Agent Name or ID',
+		name: 'agent_id',
+		type: 'options',
+		typeOptions: lista('agent/list', 'agents', 'name', 'agent_id'),
+		required: true,
+		default: '',
+		description: `AI agent of this connection. ${DINAMICA}.`,
+		displayOptions: mostrar('nucleus', ['addAgent', 'removeAgent', 'setMemory', 'ownMemory']),
+		routing: { send: { type: 'body', property: 'agent_id' } },
+	},
+	{
+		displayName: 'Changes',
+		name: 'nucleusChanges',
+		type: 'collection',
+		placeholder: 'Add Change',
+		default: {},
+		displayOptions: mostrar('nucleus', ['update']),
+		options: [
+			{ displayName: 'Name', name: 'name', type: 'string', default: '', description: 'New name', routing: { send: { type: 'body', property: 'name' } } },
+			{ displayName: 'Shared Memory', name: 'shared_memory', type: 'boolean', default: true, description: 'Whether the agents of the nucleus share the whole conversation', routing: { send: { type: 'body', property: 'shared_memory' } } },
+		],
+	},
+];
+
 
 export class Zapz implements INodeType {
 	description: INodeTypeDescription = {
@@ -3149,6 +3449,14 @@ export class Zapz implements INodeType {
 			comErroDaApi(operacoesDeGrupo),
 			...camposDeGrupo,
 			comErroDaApi(operacoesDeConexao),
+			comErroDaApi(operacoesDeCampo),
+			...camposDeCampo,
+			comErroDaApi(operacoesDeSegmento),
+			...camposDeSegmento,
+			comErroDaApi(operacoesDeNomeDoPainel),
+			...camposDeNomeDoPainel,
+			comErroDaApi(operacoesDeNucleo),
+			...camposDeNucleo,
 		],
 	};
 }

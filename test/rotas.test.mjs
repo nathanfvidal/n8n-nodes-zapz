@@ -410,3 +410,68 @@ test('0.10.0 collections send the API fields', () => {
 	assert.deepEqual(colecao('campaignFields'), ['batchInterval', 'batchSize', 'filterOptout', 'maxBlockRate', 'scheduledAt', 'startImmediately', 'templateLanguage', 'ttlSeconds', 'useMarketingApi', 'variableMapping']);
 	assert.deepEqual(colecao('campaignFilters'), ['limit', 'status']);
 });
+
+const rotasDoLoteI = [
+	['campaign', 'create', 'campaign/create', { segment_id: 'segment_id' }],
+	['customField', 'create', 'fields/create', { label: 'label', field_type: 'field_type', scope: 'scope', key: 'key', fieldOptions: 'options' }],
+	['customField', 'getAll', 'fields/list', { scopeFilter: 'scope' }],
+	['customField', 'update', 'fields/update', { field_id: 'field_id', labelEdit: 'label', sort_order: 'sort_order' }],
+	['customField', 'delete', 'fields/delete', { field_id: 'field_id' }],
+	['segment', 'create', 'segments/create', { name: 'name', filters: 'filters' }],
+	['segment', 'get', 'segments/get', { segment_id: 'segment_id' }],
+	['segment', 'getAll', 'segments/list', {}],
+	['segment', 'getContacts', 'segments/contacts', { filters: 'filters', limit: 'limit' }],
+	['segment', 'update', 'segments/update', { segment_id: 'segment_id', nameEdit: 'name', filters: 'filters' }],
+	['segment', 'delete', 'segments/delete', { segment_id: 'segment_id' }],
+	['panelName', 'get', 'account/getLabels', {}],
+	['panelName', 'set', 'account/setLabels', { labels: 'labels' }],
+	['nucleus', 'create', 'nuclei/create', { name: 'name', shared_memory: 'shared_memory' }],
+	['nucleus', 'getAll', 'nuclei/list', {}],
+	['nucleus', 'update', 'nuclei/update', { nucleus_id: 'nucleus_id' }],
+	['nucleus', 'delete', 'nuclei/delete', { nucleus_id: 'nucleus_id' }],
+	['nucleus', 'addAgent', 'nuclei/setAgent', { nucleus_id: 'nucleus_id', agent_id: 'agent_id' }],
+	['nucleus', 'removeAgent', 'nuclei/setAgent', { agent_id: 'agent_id' }],
+	['nucleus', 'setMemory', 'nuclei/setMemory', { nucleus_id: 'nucleus_id', agent_id: 'agent_id' }],
+	['nucleus', 'ownMemory', 'nuclei/setMemory', { agent_id: 'agent_id' }],
+];
+
+for (const [recurso, valor, caminho, campos] of rotasDoLoteI) {
+	test(`${recurso} ${valor} calls POST ${caminho} with the API fields`, () => {
+		const op = operacao(recurso, valor);
+		assert.ok(op, `operation ${valor} missing`);
+		assert.equal(op.routing.request.method, 'POST');
+		assert.ok(op.routing.request.url.includes(`"/${caminho}/"`), op.routing.request.url);
+		for (const [nome, propriedade] of Object.entries(campos)) {
+			assert.equal(campo(nome, recurso, valor)?.routing?.send?.property, propriedade, `${nome} -> ${propriedade}`);
+		}
+	});
+}
+
+test('removing an agent from a nucleus or from its memory sends nucleus_id null', async () => {
+	for (const valor of ['removeAgent', 'ownMemory']) {
+		const op = operacao('nucleus', valor);
+		const [semNucleo] = op.routing.send.preSend;
+		const pedido = await semNucleo.call({}, { body: { agent_id: 'a1' } });
+		assert.deepEqual(pedido.body, { agent_id: 'a1', nucleus_id: null }, valor);
+	}
+});
+
+test('optional fields left empty are not sent', () => {
+	const vazioVira = campo('segment_id', 'campaign', 'create').routing.send.value;
+	assert.match(vazioVira, /undefined/);
+});
+
+test('the nucleus dropdowns list from the API', () => {
+	const lista = (nome, recurso) => props.find((p) => p.name === nome && p.displayOptions?.show?.resource?.includes(recurso)).typeOptions.loadOptions.routing.request.url;
+	assert.ok(lista('nucleus_id', 'nucleus').includes('/nuclei/list/'));
+	assert.ok(lista('segment_id', 'segment').includes('/segments/list/'));
+	assert.ok(lista('field_id', 'customField').includes('/fields/list/'));
+});
+
+test('contact create and update send the custom fields as an object', () => {
+	for (const nome of ['contactFields', 'contactUpdate']) {
+		const f = props.find((p) => p.name === nome).options.find((o) => o.name === 'custom_fields');
+		assert.equal(f.routing.send.property, 'custom_fields', nome);
+		assert.match(f.routing.send.value, /JSON\.parse/, nome);
+	}
+});

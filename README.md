@@ -132,6 +132,10 @@ The sender number is in `data.from` and the text in `data.message`.
 | Contact | Get Suggestions, Decide Suggestion | `contacts/suggestions`, `contacts/decideSuggestion` |
 | CSAT | Get Many | `csat/list` |
 | Integration | Get Many, Get Activity | `integrations/list`, `integrations/activity` |
+| Custom Field | Create, Get Many, Update, Delete | `fields/*` |
+| Segment | Create, Get, Get Many, Get Contacts, Update, Delete | `segments/*` |
+| Panel Name | Get, Set | `account/getLabels`, `account/setLabels` |
+| Agent Nucleus | Create, Get Many, Update, Delete, Add Agent, Remove Agent, Set Agent Memory, Use Own Memory Only | `nuclei/*` |
 | Message | Send Audio, Send Sticker | `message/sendAudio`, `message/sendSticker` |
 | Message | Send Product, Send Catalog, Send Flow | `message/sendProduct`, `message/sendCatalog`, `message/sendFlow` |
 | Message | Send Verification Code | `message/sendOtp` |
