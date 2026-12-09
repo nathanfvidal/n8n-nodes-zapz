@@ -89,6 +89,14 @@ const paginacao = (resource: string, operation: string[], paginador?: Paginador,
 	},
 ];
 
+// Return All + Limit for routes that always return the whole list and take no limit (n8n review, 2026-12-09). The API
+// has no pages to follow there: Return All gives the list as it comes and Limit cuts it in the node, after the list is
+// split into items, so nothing extra is sent to the API.
+const cortarNoNode = (resource: string, operation: string[]): INodeProperties[] => {
+	const [todos, limite] = paginacao(resource, operation);
+	return [todos, { ...limite, typeOptions: { minValue: 1 }, routing: { output: { maxResults: '={{ $value }}' } } }];
+};
+
 const recursos: INodeProperties = {
 	displayName: 'Resource',
 	name: 'resource',
@@ -1046,13 +1054,22 @@ const camposDeFormulario: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'formulario_id' } },
 	},
 	{
-		displayName: 'Message',
-		name: 'formMessage',
-		type: 'string',
-		default: '',
-		description: 'Text sent with the form (up to 1024 characters)',
+		displayName: 'Options',
+		name: 'formOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
 		displayOptions: mostrar('form', ['send']),
-		routing: { send: { type: 'body', property: 'mensagem' } },
+		options: [
+			{
+				displayName: 'Message',
+				name: 'formMessage',
+				type: 'string',
+				default: '',
+				description: 'Text sent with the form (up to 1024 characters)',
+				routing: { send: { type: 'body', property: 'mensagem' } },
+			},
+		],
 	},
 ];
 
@@ -2665,7 +2682,7 @@ const camposDeTreino: INodeProperties[] = [
 		displayOptions: mostrar('training', ['summary']),
 		options: [
 			{ displayName: 'Agent ID', name: 'agent_id', type: 'string', default: '', routing: { send: { type: 'body', property: 'agent_id' } } },
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 100 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
+			{ displayName: 'Errors and Questions per List', name: 'perList', type: 'number', typeOptions: { minValue: 1, maxValue: 100 }, default: 50, description: 'How many of the latest open errors and unanswered questions the summary lists (1 to 100). The summary is always one item.', routing: { send: { type: 'body', property: 'limit' } } },
 			{ displayName: 'Weeks', name: 'weeks', type: 'number', typeOptions: { minValue: 1, maxValue: 26 }, default: 8, routing: { send: { type: 'body', property: 'weeks' } } },
 		],
 	},
@@ -2826,7 +2843,17 @@ const camposDeMensagemNovos: INodeProperties[] = [
 	},
 	{ displayName: 'Template Name', name: 'otpTemplate', type: 'string', required: true, default: '', description: 'Name of the approved authentication template', displayOptions: mostrar('message', ['sendOtp']), routing: corpo('template') },
 	{ displayName: 'Code', name: 'code', type: 'string', required: true, default: '', placeholder: '123456', description: 'Up to 15 letters and numbers, no spaces', displayOptions: mostrar('message', ['sendOtp']), routing: corpo('code') },
-	{ displayName: 'Language', name: 'otpLanguage', type: 'string', default: 'pt_BR', description: 'Language code of the template', displayOptions: mostrar('message', ['sendOtp']), routing: corpo('language') },
+	{
+		displayName: 'Options',
+		name: 'otpOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: mostrar('message', ['sendOtp']),
+		options: [
+			{ displayName: 'Language', name: 'otpLanguage', type: 'string', default: 'pt_BR', description: 'Language code of the template. Without it the API uses pt_BR.', routing: corpo('language') },
+		],
+	},
 	{
 		displayName: 'Messages (JSON)',
 		name: 'dripMessages',
@@ -3256,7 +3283,7 @@ const operacoesDeSegmento: INodeProperties = {
 	default: 'getAll',
 };
 
-const filtrosDoSegmento = 'Filters, all together: etiquetas, temperaturas (frio, morno, quente), origens, instance_id, conversou_dias, sem_conversa_dias, etapas, cidade, tipo (person or company) and campos ([{ "chave", "op": "igual|contem|preenchido|vazio", "valor" }])';
+const filtrosDoSegmento = 'Filters, all together, with the API keys: etiquetas (labels, list of label names), temperaturas (lead temperatures: frio = cold, morno = warm, quente = hot), origens (lead sources, list), instance_id (connection ID), conversou_dias (talked in the last N days, 1 to 3650), sem_conversa_dias (no conversation in the last N days, 1 to 3650), etapas (CRM stage IDs, list), cidade (city, up to 80 characters), tipo (contact type: person or company) and campos (custom field conditions, up to 20: [{ "chave" (field key), "op" (igual = equals, contem = contains, preenchido = is filled, vazio = is empty), "valor" (value, for igual and contem) }]). Lists take up to 50 items. Example: {"etiquetas":["vip"],"temperaturas":["quente"],"conversou_dias":30}';
 const camposDeSegmento: INodeProperties[] = [
 	campoTexto('segment', ['create'], 'Name', 'name', 'Name, up to 60 characters, unique in the account', { required: true }),
 	campoTexto('segment', ['update'], 'Name', 'nameEdit', 'New name', { property: 'name' }),
@@ -3362,6 +3389,24 @@ const camposDeNucleo: INodeProperties[] = [
 	},
 ];
 
+// Return All and Limit on the remaining Get Many (n8n review, 2026-12-09). Tasks and appointments page by offset in the
+// API (limit up to 500). The others always return the whole list and take no limit, so Limit cuts it in the node.
+const listasDaRevisao: INodeProperties[] = [
+	...paginacao('task', ['getAll'], paginarPorOffset),
+	...paginacao('appointment', ['getAll'], paginarPorOffset),
+	...cortarNoNode('agent', ['getAll']),
+	...cortarNoNode('nucleo', ['getAll']),
+	...cortarNoNode('connection', ['getAll']),
+	...cortarNoNode('customField', ['getAll']),
+	...cortarNoNode('group', ['getAll']),
+	...cortarNoNode('integration', ['getAll']),
+	...cortarNoNode('knowledgeBase', ['getAll']),
+	...cortarNoNode('label', ['list']),
+	...cortarNoNode('macro', ['getAll']),
+	...cortarNoNode('quickReply', ['getAll']),
+	...cortarNoNode('segment', ['getAll']),
+	...cortarNoNode('workflow', ['getAll']),
+];
 
 export class Zapz implements INodeType {
 	description: INodeTypeDescription = {
@@ -3462,6 +3507,7 @@ export class Zapz implements INodeType {
 			...camposDeNomeDoPainel,
 			comErroDaApi(operacoesDeNucleo),
 			...camposDeNucleo,
+			...listasDaRevisao,
 		],
 	};
 }

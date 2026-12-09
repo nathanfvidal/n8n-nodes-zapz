@@ -11,8 +11,13 @@ const corpo = (nome, recurso) =>
 
 test('Form send keeps the API body fields', () => {
 	assert.equal(corpo('formId', 'form'), 'formulario_id');
-	assert.equal(corpo('formMessage', 'form'), 'mensagem');
 	assert.equal(corpo('number', 'form'), 'number');
+	// 0.13.0: the optional message lives in Options, still sent as mensagem
+	assert.equal(corpo('formMessage', 'form'), undefined);
+	const opcoes = props.find((p) => p.name === 'formOptions');
+	assert.equal(opcoes.type, 'collection');
+	assert.deepEqual(opcoes.displayOptions.show, { resource: ['form'], operation: ['send'] });
+	assert.deepEqual(opcoes.options.map((o) => [o.name, o.routing.send.property]), [['formMessage', 'mensagem']]);
 });
 
 test('Send Text posts to message/sendText with number and text', () => {
@@ -350,7 +355,7 @@ const rotasDaVersao010 = [
 	['message', 'sendProduct', 'POST', 'message/sendProduct', { number: 'number', catalogId: 'catalogId', productRetailerId: 'productRetailerId' }],
 	['message', 'sendCatalog', 'POST', 'message/sendCatalog', { number: 'number' }],
 	['message', 'sendFlow', 'POST', 'message/sendFlow', { number: 'number', flowId: 'flowId' }],
-	['message', 'sendOtp', 'POST', 'message/sendOtp', { number: 'number', otpTemplate: 'template', code: 'code', otpLanguage: 'language' }],
+	['message', 'sendOtp', 'POST', 'message/sendOtp', { number: 'number', otpTemplate: 'template', code: 'code' }],
 	['message', 'sendDrip', 'POST', 'message/sendDrip', { number: 'number', dripMessages: 'messages' }],
 	['message', 'edit', 'PUT', 'chat/updateMessage', { number: 'number', editMessageId: 'messageId', editText: 'text' }],
 	['chat', 'archive', 'POST', 'chat/archiveChat', { number: 'number', archive: 'archive' }],
@@ -480,6 +485,7 @@ test('contact create and update send the custom fields as an object', () => {
 const listasComPaginas = [
 	['message', 'getAll'], ['workflow', 'getExecutions'], ['product', 'getAll'], ['contact', 'getAll'],
 	['chat', 'getAll'], ['form', 'responses'], ['deal', 'getAll'], ['campaign', 'getAll'],
+	['task', 'getAll'], ['appointment', 'getAll'],
 ];
 for (const [recurso, op] of listasComPaginas) {
 	test(`${recurso} ${op} has Return All and a Limit that shows only while Return All is off`, () => {
@@ -516,6 +522,75 @@ test('Send Template keeps Language and Components out of the top level', () => {
 	const presenca = props.find((p) => p.name === 'presenceOptions');
 	assert.deepEqual(presenca.options.map((o) => o.routing.send.property), ['delay']);
 	assert.equal(campo('delay', 'chat', 'sendPresence'), undefined);
+});
+
+// n8n review (2026-12-09): these routes always return the whole list and take no limit (proof in CHANGELOG 0.13.0), so
+// Return All sends nothing and Limit cuts the list in the node, after it is split into items.
+const listasInteiras = [
+	['agent', 'getAll', 'agents'], ['nucleo', 'getAll', 'nucleos'], ['connection', 'getAll', null], ['customField', 'getAll', 'fields'],
+	['group', 'getAll', null], ['integration', 'getAll', 'integrations'], ['knowledgeBase', 'getAll', 'bases'], ['label', 'list', null],
+	['macro', 'getAll', 'macros'], ['quickReply', 'getAll', 'quick_replies'], ['segment', 'getAll', 'segments'], ['workflow', 'getAll', 'workflows'],
+];
+for (const [recurso, op, raiz] of listasInteiras) {
+	test(`${recurso} ${op} has Return All and a Limit that cuts the whole list in the node`, () => {
+		const todos = campo('returnAll', recurso, op);
+		const limite = campo('limit', recurso, op);
+		assert.ok(todos, 'no Return All');
+		assert.equal(todos.routing, undefined, 'Return All must not page or send anything');
+		assert.ok(limite, 'no Limit');
+		assert.deepEqual(limite.displayOptions.show.returnAll, [false]);
+		assert.equal(limite.description, 'Max number of results to return');
+		assert.equal(limite.typeOptions.minValue, 1);
+		assert.deepEqual(limite.routing, { output: { maxResults: '={{ $value }}' } }, 'Limit must not be sent to the API');
+		// the cut only works on items: the list must already be split by the operation (rootProperty) or come as an array
+		const saida = operacao(recurso, op).routing.output?.postReceive?.find((a) => a?.type === 'rootProperty');
+		assert.equal(saida?.properties.property ?? null, raiz);
+	});
+}
+
+test('every Get Many of the n8n review has Return All, except the capped routes without paging', () => {
+	const semPaginacao = new Set(['adSpend', 'cadence', 'form', 'link', 'media', 'note', 'pixCharge', 'template', 'notification', 'csat']);
+	for (const p of props.filter((x) => x.name === 'operation')) {
+		const recurso = p.displayOptions.show.resource[0];
+		for (const o of p.options.filter((x) => x.name === 'Get Many')) {
+			const todos = campo('returnAll', recurso, o.value);
+			if (semPaginacao.has(recurso) && o.value !== 'responses') assert.equal(todos, undefined, `${recurso} ${o.value}`);
+			else assert.ok(todos, `${recurso} ${o.value} has no Return All`);
+		}
+	}
+});
+
+test('Send Verification Code keeps Language in Options, still sent as language', () => {
+	assert.equal(campo('otpLanguage', 'message', 'sendOtp'), undefined);
+	const opcoes = props.find((p) => p.name === 'otpOptions');
+	assert.equal(opcoes.type, 'collection');
+	assert.deepEqual(opcoes.displayOptions.show, { resource: ['message'], operation: ['sendOtp'] });
+	assert.deepEqual(opcoes.options.map((o) => [o.name, o.default, o.routing.send.property]), [['otpLanguage', 'pt_BR', 'language']]);
+});
+
+test('Training Get Summary has no Limit: its list size is its own filter, still sent as limit', () => {
+	const filtros = campo('trainingFilters', 'training', 'summary');
+	assert.equal(filtros.options.find((o) => o.name === 'limit'), undefined);
+	const porLista = filtros.options.find((o) => o.name === 'perList');
+	assert.equal(porLista.routing.send.property, 'limit');
+	assert.equal(porLista.typeOptions.maxValue, 100);
+});
+
+test('Segment Filters (JSON) explains every API key and value in English', () => {
+	const chaves = ['etiquetas', 'temperaturas', 'origens', 'cidade', 'tipo', 'instance_id', 'campos', 'conversou_dias', 'sem_conversa_dias', 'etapas'];
+	for (const op of ['create', 'update', 'getContacts']) {
+		const texto = campo('filters', 'segment', op).description;
+		for (const chave of chaves) assert.match(texto, new RegExp(`${chave} \\(`), `${op}: ${chave} without meaning`);
+		for (const par of ['frio = cold', 'morno = warm', 'quente = hot', 'igual = equals', 'contem = contains', 'preenchido = is filled', 'vazio = is empty']) {
+			assert.ok(texto.includes(par), `${op}: ${par}`);
+		}
+	}
+});
+
+test('package description is in English', () => {
+	const pacote = require('../package.json');
+	assert.equal(pacote.version, '0.13.0');
+	assert.doesNotMatch(pacote.description, /[ãçõé]|Nodes do|para o/);
 });
 
 test('placeholders are in English', () => {

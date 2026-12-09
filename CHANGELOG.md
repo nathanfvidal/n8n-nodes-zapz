@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+
+- Task and Appointment Get Many have Return All and Limit. With Return All on, the node follows the pages of the ZAPZ API itself.
+- Get Many of AI Agent, Agent Nucleo, Connection, Custom Field, Group, Integration, Knowledge Base, Label, Macro, Quick Reply, Segment and Workflow have Return All and Limit. The ZAPZ API returns these lists whole, so Limit cuts the list in the node.
+- Send Verification Code: Language moved into Options (without it the API uses pt_BR). Form Send: Message moved into Options.
+- Training Get Summary: the Limit filter is now Errors and Questions per List, which is what it always set (the summary is one item). A workflow that had set it goes back to the API default of 20 until the new filter is set.
+- Segment Filters (JSON) explains each API key and value in English.
+- The package description is in English.
+
 ## 0.12.0
 
 - Get Many operations of Message, Chat, Contact, Deal, Product and Workflow (Get Executions) now have Return All and Limit. With Return All on, the node follows the pages itself, so the Offset field is gone, and so is copying next_offset from one page to the next.
