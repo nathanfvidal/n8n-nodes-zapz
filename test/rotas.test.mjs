@@ -44,7 +44,7 @@ const rotas = [
 	['message', 'getAll', 'POST', 'chat/findMessages', { number: 'number', limit: 'limit' }],
 	['message', 'getMedia', 'POST', 'chat/getBase64FromMediaMessage', { messageId: 'message.key.id' }],
 	['chat', 'sendPresence', 'POST', 'chat/sendPresence', { number: 'number', presence: 'presence' }],
-	['form', 'list', 'GET', 'forms/list', {}],
+	['form', 'list', 'POST', 'forms/list', {}],
 	['form', 'responses', 'POST', 'forms/responses', { formId: 'formulario_id', limit: 'limit' }],
 	['template', 'list', 'GET', 'business/getTemplates', {}],
 ];
@@ -332,9 +332,10 @@ for (const [recurso, valor, caminho, campos] of rotasDoLoteG) {
 test('batch G collections and contact profile send the API fields', () => {
 	const colecao = (nome) => props.find((p) => p.name === nome).options.map((o) => o.routing.send.property).sort();
 	assert.deepEqual(colecao('trainingFilters'), ['agent_id', 'limit', 'weeks']);
-	assert.deepEqual(colecao('suggestionFilters'), ['contact_id', 'limit', 'status']);
-	assert.deepEqual(colecao('csatFilters'), ['from', 'limit', 'rating', 'to']);
-	assert.deepEqual(colecao('activityFilters'), ['limit', 'result']);
+	// 0.14.0: Limit left these collections for the Return All + Limit pair
+	assert.deepEqual(colecao('suggestionFilters'), ['contact_id', 'status']);
+	assert.deepEqual(colecao('csatFilters'), ['from', 'rating', 'to']);
+	assert.deepEqual(colecao('activityFilters'), ['result']);
 	for (const nome of ['contactFields', 'contactUpdate']) {
 		const nomes = colecao(nome);
 		for (const f of ['decision_role', 'main_pain', 'address_street', 'address_number', 'address_complement', 'address_district']) assert.ok(nomes.includes(f), `${nome} ${f}`);
@@ -509,8 +510,52 @@ test('Return All follows the pages inside the node for every paged list', () => 
 	}
 });
 
-test('CSAT Get Many keeps only Limit (the API has no paging for it)', () => {
-	assert.equal(campo('returnAll', 'csat', 'getAll'), undefined);
+test('CSAT Get Many gives one item per answer and Get Summary keeps the average and distribution', () => {
+	const raiz = (op) => op.routing.output.postReceive.find((a) => a?.type === 'rootProperty')?.properties.property;
+	assert.equal(raiz(operacao('csat', 'getAll')), 'responses');
+	const resumo = operacao('csat', 'summary');
+	assert.ok(resumo.routing.request.url.includes('"/csat/list/"'));
+	assert.equal(raiz(resumo), 'summary');
+	assert.deepEqual(props.find((p) => p.name === 'csatFilters').displayOptions.show.operation, ['getAll', 'summary']);
+	assert.equal(campo('returnAll', 'csat', 'summary'), undefined);
+});
+
+// n8n review (2026-12-09): the lists that had a fixed cap page by offset since ZAPZ API v2 of 2026-12-09. The Limit maximum
+// is what the API gives per request, and the list is split into items so Return All can count each page.
+const listasComTeto = [
+	['adSpend', 'getAll', 'spend', 500], ['cadence', 'getAll', 'cadences', 200], ['form', 'list', 'formularios', 100],
+	['link', 'getAll', 'links', 200], ['media', 'getAll', 'files', 200], ['note', 'getAll', 'notes', 200],
+	['pixCharge', 'getAll', 'charges', 50], ['template', 'list', null, 100], ['notification', 'getAll', 'notifications', 200],
+	['csat', 'getAll', 'responses', 200], ['integration', 'activity', 'activity', 100], ['contact', 'getSuggestions', 'suggestions', 200],
+	['segment', 'getContacts', 'contacts', 5000],
+];
+for (const [recurso, op, raiz, maximo] of listasComTeto) {
+	test(`${recurso} ${op} has Return All that follows the pages and a Limit up to ${maximo}`, () => {
+		const todos = campo('returnAll', recurso, op);
+		const limite = campo('limit', recurso, op);
+		assert.ok(todos, 'no Return All');
+		assert.equal(todos.routing.send.paginate, '={{ $value }}');
+		assert.equal(typeof todos.routing.operations.pagination, 'function');
+		assert.ok(limite, 'no Limit');
+		assert.deepEqual(limite.displayOptions.show.returnAll, [false]);
+		assert.equal(limite.typeOptions.maxValue, maximo);
+		assert.equal(limite.routing.send.property, 'limit');
+		assert.equal(limite.routing.send.type, recurso === 'template' ? 'query' : 'body');
+		// a single Limit per operation: no other field sends limit next to it
+		assert.equal(props.filter((p) => p.name === 'limit' && p.displayOptions?.show?.resource?.includes(recurso) && p.displayOptions.show.operation?.includes(op)).length, 1);
+		assert.equal(campo('offset', recurso, op), undefined);
+		const saida = operacao(recurso, op).routing.output?.postReceive?.find((a) => a?.type === 'rootProperty');
+		assert.equal(saida?.properties.property ?? null, raiz);
+	});
+}
+
+test('Pix charges page 50 at a time, so Return All does not stop after the first page', async () => {
+	const paginador = campo('returnAll', 'pixCharge', 'getAll').routing.operations.pagination;
+	const pedidos = [];
+	const contexto = { async makeRoutingRequest(o) { const { limit, offset } = o.options.body; pedidos.push(limit); return Array.from({ length: Math.max(Math.min(limit, 50, 120 - offset), 0) }, (_, i) => ({ json: { id: offset + i } })); } };
+	const todos = await paginador.call(contexto, { options: { method: 'POST', body: {} } });
+	assert.equal(todos.length, 120);
+	assert.ok(pedidos.every((l) => l === 50));
 });
 
 test('Send Template keeps Language and Components out of the top level', () => {
@@ -549,14 +594,15 @@ for (const [recurso, op, raiz] of listasInteiras) {
 }
 
 test('every Get Many of the n8n review has Return All, except the capped routes without paging', () => {
-	const semPaginacao = new Set(['adSpend', 'cadence', 'form', 'link', 'media', 'note', 'pixCharge', 'template', 'notification', 'csat']);
+	// 0.14.0: no exception left, every Get Many (and the other list operations) has Return All
 	for (const p of props.filter((x) => x.name === 'operation')) {
 		const recurso = p.displayOptions.show.resource[0];
 		for (const o of p.options.filter((x) => x.name === 'Get Many')) {
-			const todos = campo('returnAll', recurso, o.value);
-			if (semPaginacao.has(recurso) && o.value !== 'responses') assert.equal(todos, undefined, `${recurso} ${o.value}`);
-			else assert.ok(todos, `${recurso} ${o.value} has no Return All`);
+			assert.ok(campo('returnAll', recurso, o.value), `${recurso} ${o.value} has no Return All`);
 		}
+	}
+	for (const [recurso, op] of [['integration', 'activity'], ['contact', 'getSuggestions'], ['segment', 'getContacts']]) {
+		assert.ok(campo('returnAll', recurso, op), `${recurso} ${op} has no Return All`);
 	}
 });
 
@@ -589,7 +635,7 @@ test('Segment Filters (JSON) explains every API key and value in English', () =>
 
 test('package description is in English', () => {
 	const pacote = require('../package.json');
-	assert.equal(pacote.version, '0.13.0');
+	assert.equal(pacote.version, '0.14.0');
 	assert.doesNotMatch(pacote.description, /[ãçõé]|Nodes do|para o/);
 });
 

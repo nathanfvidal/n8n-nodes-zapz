@@ -1,6 +1,6 @@
 {
 	"name": "@usezapz/n8n-nodes-zapz",
-	"version": "0.13.0",
+	"version": "0.14.0",
 	"description": "ZAPZ nodes for n8n: a trigger with WhatsApp messages and events, and actions that send through the official WhatsApp API.",
 	"license": "MIT",
 	"homepage": "https://usezapz.com",

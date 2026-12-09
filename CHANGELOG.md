@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+
+- Ad Spend, Cadence, Form, Link, Media, Note, Pix Charge, Template and Notification Get Many have Return All and Limit, and so do CSAT Get Many, Integration Get Activity, Contact Get Suggestions and Segment Get Contacts. These lists had a fixed cap in the ZAPZ API; since the API update of 2026-12-09 they page by offset, so Return All follows every page. Pix charges come 50 at a time, and Return All asks for that size.
+- Limit left the Filters of CSAT, Integration Get Activity and Contact Get Suggestions, and Segment Get Contacts has the Return All and Limit pair instead of its own Limit. A workflow that had set the old Limit returns 50 items by default until Limit is set again.
+- CSAT Get Many now returns one item per answer. The average and distribution of the period moved to the new CSAT Get Summary.
+- Form Get Many returns one item per form and calls the API with POST, as documented.
+- README: new Pagination section.
+
 ## 0.13.0
 
 - Task and Appointment Get Many have Return All and Limit. With Return All on, the node follows the pages of the ZAPZ API itself.

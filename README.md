@@ -130,7 +130,7 @@ The sender number is in `data.from` and the text in `data.message`.
 | Training | Get Summary, Mark Error, Dismiss Error, Update Gap | `training/*` |
 | AI Agent | Get Voice, Set Voice Mode, Set Tool Active | `agent/getVoice`, `agent/setVoiceMode`, `agent/setToolActive` |
 | Contact | Get Suggestions, Decide Suggestion | `contacts/suggestions`, `contacts/decideSuggestion` |
-| CSAT | Get Many | `csat/list` |
+| CSAT | Get Many, Get Summary | `csat/list` |
 | Integration | Get Many, Get Activity | `integrations/list`, `integrations/activity` |
 | Custom Field | Create, Get Many, Update, Delete | `fields/*` |
 | Segment | Create, Get, Get Many, Get Contacts, Update, Delete | `segments/*` |
@@ -178,6 +178,16 @@ connections only.
 
 The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
 n8n AI agent.
+
+## Pagination
+
+Every list operation (Get Many and the other lists, such as Get Activity, Get Suggestions and Get Contacts of a segment)
+has Return All and Limit. With Return All on, the node follows the pages of the ZAPZ API itself and returns every item;
+with it off, Limit sets how many items come back. There is no offset to copy from one run to the next.
+
+Training > Get Summary is not a list: it always returns a single summary item. Its "Errors and Questions per List" filter
+only sets how many of the latest open errors and unanswered questions that summary includes. CSAT > Get Summary is also
+a single item, with the number of answers, the average and the distribution of the period.
 
 ## Compatibility
 

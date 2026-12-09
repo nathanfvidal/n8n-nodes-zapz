@@ -12,7 +12,7 @@ import type {
 	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes } from 'n8n-workflow';
-import { paginarPorData, paginarPorOffset } from './paginacao';
+import { paginarPorData, paginarPorOffset, paginarPorOffsetDe } from './paginacao';
 
 // Routes and fields from the ZAPZ API v2 reference (usezapz.com/docs, Endpoints). The path is
 // {base}/{controller}/{action}/{instance}; the instance comes from the credential, since each key belongs to one connection.
@@ -67,7 +67,7 @@ type Paginador = (this: IExecutePaginationFunctions, requestOptions: Declarative
 
 // Return All + Limit pair. Limit only shows (and is only sent) while Return All is off. A route that already returns
 // the whole list when no limit is sent passes no paginator: Return All then just leaves the limit out.
-const paginacao = (resource: string, operation: string[], paginador?: Paginador, maximo = 500): INodeProperties[] => [
+const paginacao = (resource: string, operation: string[], paginador?: Paginador, maximo = 500, envio: 'body' | 'query' = 'body'): INodeProperties[] => [
 	{
 		displayName: 'Return All',
 		name: 'returnAll',
@@ -85,7 +85,7 @@ const paginacao = (resource: string, operation: string[], paginador?: Paginador,
 		default: 50,
 		description: 'Max number of results to return',
 		displayOptions: { show: { resource: [resource], operation, returnAll: [false] } },
-		routing: { send: { type: 'body', property: 'limit' } },
+		routing: { send: { type: envio, property: 'limit' } },
 	},
 ];
 
@@ -1002,7 +1002,7 @@ const operacoesDeFormulario: INodeProperties = {
 			value: 'list',
 			action: 'Get many forms',
 			description: 'List the forms published on this connection',
-			routing: { request: { method: 'GET', url: rota('forms/list') } },
+			routing: { request: { method: 'POST', url: rota('forms/list') }, output: { postReceive: [{ type: 'rootProperty', properties: { property: 'formularios' } }] } },
 		},
 		{
 			name: 'Get Responses',
@@ -2103,7 +2103,6 @@ const camposDeContatoNovos: INodeProperties[] = [
 		displayOptions: mostrar('contact', ['getSuggestions']),
 		options: [
 			{ displayName: 'Contact ID', name: 'contact_id', type: 'string', default: '', routing: { send: { type: 'body', property: 'contact_id' } } },
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 100 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
 			{
 				displayName: 'Status',
 				name: 'status',
@@ -2714,7 +2713,8 @@ const operacoesDeCsat: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['csat'] } },
 	options: [
-		operacao('Get Many', 'getAll', 'Get many satisfaction answers', 'csat/list', 'Ratings from 1 to 5 with average and distribution. Owner key only.'),
+		operacao('Get Many', 'getAll', 'Get many satisfaction answers', 'csat/list', 'One item per answer, newest first. Owner key only.', 'responses'),
+		operacao('Get Summary', 'summary', 'Get the satisfaction summary', 'csat/list', 'Number of answers, average and distribution of the period. Owner key only.', 'summary'),
 	],
 	default: 'getAll',
 };
@@ -2726,10 +2726,9 @@ const camposDeCsat: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add Filter',
 		default: {},
-		displayOptions: mostrar('csat', ['getAll']),
+		displayOptions: mostrar('csat', ['getAll', 'summary']),
 		options: [
 			{ displayName: 'From', name: 'from', type: 'string', default: '', placeholder: '2026-11-01', description: 'First day (YYYY-MM-DD)', routing: { send: { type: 'body', property: 'from' } } },
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 200 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
 			{ displayName: 'Rating', name: 'rating', type: 'number', typeOptions: { minValue: 1, maxValue: 5 }, default: 5, routing: { send: { type: 'body', property: 'rating' } } },
 			{ displayName: 'To', name: 'to', type: 'string', default: '', placeholder: '2026-11-30', description: 'Last day (YYYY-MM-DD)', routing: { send: { type: 'body', property: 'to' } } },
 		],
@@ -2759,7 +2758,6 @@ const camposDeIntegracao: INodeProperties[] = [
 		default: {},
 		displayOptions: mostrar('integration', ['activity']),
 		options: [
-			{ displayName: 'Limit', name: 'limit', type: 'number', typeOptions: { minValue: 1, maxValue: 200 }, default: 50, description: 'Max number of results to return', routing: { send: { type: 'body', property: 'limit' } } },
 			{ displayName: 'Result', name: 'result', type: 'string', default: '', placeholder: 'ok', description: 'Only activities with this exact result', routing: { send: { type: 'body', property: 'result' } } },
 		],
 	},
@@ -3138,16 +3136,6 @@ const campoJson = (
 	routing: { send: { type: 'body', property: property ?? name, value: required ? json(vazio) : jsonOpcional } },
 });
 
-const campoNumero = (resource: string, operation: string[], displayName: string, name: string, description: string, padrao: number): INodeProperties => ({
-	displayName,
-	name,
-	type: 'number',
-	default: padrao,
-	description,
-	displayOptions: mostrar(resource, operation),
-	routing: { send: { type: 'body', property: name } },
-});
-
 const campoSimNao = (resource: string, operation: string[], displayName: string, name: string, description: string, padrao: boolean): INodeProperties => ({
 	displayName,
 	name,
@@ -3309,7 +3297,6 @@ const camposDeSegmento: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'segment_id', value: vazioVira } },
 	},
 	campoJson('segment', ['create', 'update', 'getContacts'], 'Filters (JSON)', 'filters', filtrosDoSegmento, '{}'),
-	campoNumero('segment', ['getContacts'], 'Limit', 'limit', 'From 1 to 5000', 100),
 ];
 
 // Panel Name
@@ -3406,6 +3393,25 @@ const listasDaRevisao: INodeProperties[] = [
 	...cortarNoNode('quickReply', ['getAll']),
 	...cortarNoNode('segment', ['getAll']),
 	...cortarNoNode('workflow', ['getAll']),
+];
+
+// Return All and Limit on the lists that had a fixed cap (n8n review, 2026-12-09). Since ZAPZ API v2 of 2026-12-09 they
+// take limit and offset, so the node follows the pages. The Limit maximum is the most the API gives per request; Pix
+// charges come 50 at a time, so Return All asks 50 per page there. Templates are GET: limit and offset go in the query.
+const listasComTeto: INodeProperties[] = [
+	...paginacao('adSpend', ['getAll'], paginarPorOffset, 500),
+	...paginacao('cadence', ['getAll'], paginarPorOffset, 200),
+	...paginacao('form', ['list'], paginarPorOffset, 100),
+	...paginacao('link', ['getAll'], paginarPorOffset, 200),
+	...paginacao('media', ['getAll'], paginarPorOffset, 200),
+	...paginacao('note', ['getAll'], paginarPorOffset, 200),
+	...paginacao('pixCharge', ['getAll'], paginarPorOffsetDe(50), 50),
+	...paginacao('template', ['list'], paginarPorOffset, 100, 'query'),
+	...paginacao('notification', ['getAll'], paginarPorOffset, 200),
+	...paginacao('csat', ['getAll'], paginarPorOffset, 200),
+	...paginacao('integration', ['activity'], paginarPorOffset, 100),
+	...paginacao('contact', ['getSuggestions'], paginarPorOffset, 200),
+	...paginacao('segment', ['getContacts'], paginarPorOffset, 5000),
 ];
 
 export class Zapz implements INodeType {
@@ -3508,6 +3514,7 @@ export class Zapz implements INodeType {
 			comErroDaApi(operacoesDeNucleo),
 			...camposDeNucleo,
 			...listasDaRevisao,
+			...listasComTeto,
 		],
 	};
 }
