@@ -179,6 +179,28 @@ connections only.
 The full API reference is at [usezapz.com/docs](https://usezapz.com/docs). The node can also be used as a tool by an
 n8n AI agent.
 
+## External agent example
+
+[`examples/external-agent-ai-agent.json`](examples/external-agent-ai-agent.json) is a workflow to import in n8n
+(**Workflows > Import from File**). It makes an n8n AI Agent answer the WhatsApp chats of a ZAPZ connection, using the
+ZAPZ "Agente externo" (external agent) mode: ZAPZ sends a signed POST for every customer message and reads the reply.
+
+1. **ZAPZ Webhook** receives the POST, with Raw Body on and Respond set to "Using Respond to Webhook Node".
+2. **Verify signature** (Code) checks `X-Zapz-Signature`: `sha256=` plus the HMAC SHA-256, in hex, of
+   `Webhook-Id.Webhook-Timestamp.raw body`, with the `zx_ext_` key, and refuses anything older than 5 minutes.
+   A request that fails the check gets 401 from **Reject (401)**.
+3. **AI Agent** gets the message text, the contact, the funnel stage, the labels and the last messages of the chat.
+4. **Build reply** and **Reply to ZAPZ** return `{ "texto": [...], "acoes": [...] }`. When the agent ends its answer
+   with `[HANDOFF]`, the reply carries the `transferir_para_humano` action and ZAPZ hands the chat to the team.
+
+Setup: activate the workflow, paste its Production URL in ZAPZ (**Agente de IA > Tipo de agente > Agente externo**),
+generate the key there, paste it into `SECRET` in **Verify signature**, add your chat model credential and click
+**Testar** in ZAPZ. On self-hosted n8n, allow the crypto module with `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
+
+ZAPZ waits up to 25 seconds. For a slower agent, answer 202 right away and send the reply within 5 minutes with the
+ZAPZ node (Message > Send Text, number in `{{ $json.body.contato.telefone }}`). The full contract, with every field,
+action and limit, is at [usezapz.com/docs/agente-externo](https://usezapz.com/docs/agente-externo).
+
 ## Pagination
 
 Every list operation (Get Many and the other lists, such as Get Activity, Get Suggestions and Get Contacts of a segment)

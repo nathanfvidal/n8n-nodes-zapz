@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New example workflow `examples/external-agent-ai-agent.json`: an n8n AI Agent answering as the ZAPZ external agent, with the signature check, the 401 for unsigned requests and the reply in `{ texto, acoes }`. It is not part of the npm package.
+
 ## 0.14.0
 
 - Ad Spend, Cadence, Form, Link, Media, Note, Pix Charge, Template and Notification Get Many have Return All and Limit, and so do CSAT Get Many, Integration Get Activity, Contact Get Suggestions and Segment Get Contacts. These lists had a fixed cap in the ZAPZ API; since the API update of 2026-12-09 they page by offset, so Return All follows every page. Pix charges come 50 at a time, and Return All asks for that size.
