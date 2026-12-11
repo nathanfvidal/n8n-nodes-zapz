@@ -211,11 +211,35 @@ Training > Get Summary is not a list: it always returns a single summary item. I
 only sets how many of the latest open errors and unanswered questions that summary includes. CSAT > Get Summary is also
 a single item, with the number of answers, the average and the distribution of the period.
 
+## Official and QR Code connections
+
+ZAPZ has two kinds of connection: the official WhatsApp Business API from Meta, and an unofficial connection by QR Code.
+The kind comes from the API key: each key belongs to one connection, so the kind of the key is the kind of the
+connection. The credential, the nodes and the operations are the same for both. To use the other kind, create a key for
+that connection and put it in the credential.
+
+On a QR Code connection, the operations that exist only on the official Meta API are refused by ZAPZ with HTTP 403 and
+the code `so_api_oficial`. The node stops with a clear message (in Portuguese, like the ZAPZ API) that says what is not
+available and to use a key of an official connection, and shows only the code, not the raw response. These operations
+are refused on a QR Code connection:
+
+| Resource | Operation |
+| --- | --- |
+| Message | Send Template |
+| Message | Send Verification Code (code by template) |
+| Template | Create, Delete and Get Many |
+| Campaign | Create (a campaign sends an approved template) |
+| Form | Send, when the form reads live data |
+
+Send Flow also needs the official API, since a Flow form is a Meta feature. Everything else runs the same on both
+kinds, and QR Code connections add groups (create, invite link, participants, rules, leave) and deleting
+a sent message. Check `message/sendFlow` on a QR Code connection before relying on it.
+
 ## Compatibility
 
 Tested on n8n 3.4.3 (2026-12-03), with a real WhatsApp message going through the trigger and answered by Send Text.
 Version 0.4.0 was tested on n8n 3.4.3 (2026-12-04), with every new operation run against a real phone.
-Works on connections that use the official WhatsApp Business API from Meta.
+Works on connections that use the official WhatsApp Business API from Meta and on QR Code connections (see above for what the QR Code kind refuses).
 
 ## License
 

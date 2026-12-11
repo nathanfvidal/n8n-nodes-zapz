@@ -2448,13 +2448,39 @@ async function erroDaApi(
 		const lista = items.length === 1 && Array.isArray(items[0].json) ? (items[0].json as unknown as JsonObject[]) : null;
 		return lista ? lista.map((json) => ({ json })) : items;
 	}
-	const corpo = (items[0]?.json ?? {}) as JsonObject;
+	const corpo = limparCorpoDoErro((items[0]?.json ?? {}) as JsonObject);
 	const explicacao = typeof corpo.error === 'string' && corpo.error ? corpo.error : `ZAPZ API returned HTTP ${response.statusCode}`;
 	const codigo = typeof corpo.code === 'string' ? ` (${corpo.code})` : '';
+	// Connection by QR Code (unofficial): the key only refuses what exists only on the official Meta API (templates,
+	// OTP by template, template campaign, Flow). Say so in plain Portuguese and what to do, and show only the code.
+	if (response.statusCode === 403 && corpo.code === CODIGO_SO_API_OFICIAL) {
+		const oQue = typeof corpo.error === 'string' && corpo.error ? `${corpo.error} ` : 'Esta operação só existe na API oficial da Meta. ';
+		throw new NodeApiError(this.getNode(), { code: CODIGO_SO_API_OFICIAL }, {
+			message: `${oQue}A chave de API usada é de uma conexão por QR Code (não oficial). Para usar esta operação, troque a credencial por uma chave de uma conexão da API oficial. (${CODIGO_SO_API_OFICIAL})`,
+			httpCode: '403',
+		});
+	}
 	throw new NodeApiError(this.getNode(), corpo, {
 		message: explicacao + codigo,
 		httpCode: String(response.statusCode),
 	});
+}
+
+const CODIGO_SO_API_OFICIAL = 'so_api_oficial';
+
+// The name of the server behind a QR Code connection is not public: no error shown by the node carries it, neither in
+// the message nor in the raw body n8n keeps with the error. The API names it only in the `provider` field and in the
+// "O transporte <name> não suporta ..." sentence, so those are the two things the node rewrites.
+function limparTexto(texto: string): string {
+	return texto.replace(/\bo transporte \S+ não suporta\b/gi, 'a conexão por QR Code não suporta');
+}
+function limparCorpoDoErro(corpo: JsonObject): JsonObject {
+	const limpo: JsonObject = {};
+	for (const [chave, valor] of Object.entries(corpo)) {
+		if (chave === 'provider') continue;
+		limpo[chave] = typeof valor === 'string' ? limparTexto(valor) : valor;
+	}
+	return limpo;
 }
 
 const comErroDaApi = (operacoes: INodeProperties): INodeProperties => ({
