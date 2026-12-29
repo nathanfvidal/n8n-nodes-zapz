@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
+
+- Product creation and updates now support SKU, stock quantity, purchase URL and custom field values. Custom Field can create and list product definitions. Panel Name documents the catalog key, `aba.produtos`.
 
 - QR Code (unofficial) connections: the kind of connection comes from the API key, and the operations are the same. What exists only on the official Meta API (Send Template, Send Verification Code, Template Create, Delete and Get Many, Campaign Create, and Form Send for forms that read live data) is refused by ZAPZ with HTTP 403 and the code `so_api_oficial` on a QR Code connection. The node now shows that refusal as a clear message in Portuguese that says what to do (use a key of an official connection), and keeps only the code on the error instead of the raw response. README: new section Official and QR Code connections.
 - Errors never carry the name of the server behind a QR Code connection: the `provider` field of the response is dropped and the "transport does not support" sentence is rewritten.

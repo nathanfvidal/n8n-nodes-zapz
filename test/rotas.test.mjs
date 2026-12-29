@@ -252,7 +252,7 @@ test('batch E collections send the API fields', () => {
 	assert.deepEqual(colecao('campaignLinkFields'), ['active', 'expires_at', 'tags', 'usage_limit']);
 	assert.deepEqual(colecao('redirectLinkFields'), ['active', 'connection_ids', 'message']);
 	assert.deepEqual(colecao('linkUpdateFields'), ['active', 'connection_ids', 'expires_at', 'message', 'name', 'tags', 'usage_limit']);
-	assert.deepEqual(colecao('productUpdateFields'), ['active', 'category', 'currency', 'description', 'name', 'price']);
+	assert.deepEqual(colecao('productUpdateFields'), ['active', 'category', 'currency', 'custom_fields', 'description', 'name', 'price', 'purchase_url', 'sku', 'stock_quantity']);
 	assert.deepEqual(colecao('productFilters'), ['active', 'search']);
 	assert.deepEqual(colecao('formUpdateFields'), ['definition', 'message', 'name', 'valid_hours']);
 	const fonte = props.filter((p) => p.displayOptions?.show?.source);
@@ -642,4 +642,28 @@ test('package description is in English', () => {
 test('placeholders are in English', () => {
 	const texto = JSON.stringify(props);
 	assert.ok(!texto.includes('"Abrir"') && !texto.includes('Retorno'));
+});
+
+test('Catálogo envia os campos de produto nas duas operações, inclusive estoque zero', () => {
+	for (const name of ['productFields', 'productUpdateFields']) {
+		const options = props.find((p) => p.name === name).options;
+		const field = (key) => options.find((o) => o.name === key);
+		for (const key of ['sku', 'stock_quantity', 'purchase_url', 'custom_fields']) {
+			assert.equal(field(key)?.routing.send.property, key);
+			assert.equal(field(key).routing.send.type, 'body');
+		}
+		assert.equal(field('stock_quantity').typeOptions.minValue, 0);
+		assert.equal(field('stock_quantity').typeOptions.maxValue, 1000000000);
+		assert.equal(field('stock_quantity').typeOptions.numberPrecision, 0);
+		assert.equal(field('custom_fields').type, 'json');
+		assert.match(field('custom_fields').routing.send.value, /JSON.parse/);
+	}
+});
+
+test('Campos personalizados permitem criar e filtrar por produto e o nome da aba é documentado', () => {
+	const param = (name, resource) => props.find((p) => p.name === name && p.displayOptions?.show?.resource?.includes(resource));
+	for (const key of ['scope', 'scopeFilter']) {
+		assert.deepEqual(param(key, 'customField').options.map((o) => o.value).sort(), [...(key === 'scopeFilter' ? [''] : []), 'contact', 'deal', 'product']);
+	}
+	assert.match(param('labels', 'panelName').description, /aba\.produtos/);
 });

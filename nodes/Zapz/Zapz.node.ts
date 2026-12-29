@@ -1836,7 +1836,11 @@ const camposDoProduto: INodeProperties[] = [
 	{ displayName: 'Active', name: 'active', type: 'boolean', default: true, description: 'Whether the product shows in the catalog', routing: { send: { type: 'body', property: 'active' } } },
 	{ displayName: 'Category', name: 'category', type: 'string', default: '', routing: { send: { type: 'body', property: 'category' } } },
 	{ displayName: 'Currency', name: 'currency', type: 'string', default: 'BRL', routing: { send: { type: 'body', property: 'currency' } } },
+	{ displayName: 'Custom Fields (JSON)', name: 'custom_fields', type: 'json', default: '{}', description: 'Product field values by key. Use Custom Field with Applies To set to Product to find the keys. On update, null removes a value.', routing: { send: { type: 'body', property: 'custom_fields', value: json('{}') } } },
 	{ displayName: 'Description', name: 'description', type: 'string', typeOptions: { rows: 3 }, default: '', routing: { send: { type: 'body', property: 'description' } } },
+	{ displayName: 'Purchase URL', name: 'purchase_url', type: 'string', default: '', description: 'HTTP or HTTPS purchase link. An empty string clears the link.', routing: { send: { type: 'body', property: 'purchase_url' } } },
+	{ displayName: 'SKU', name: 'sku', type: 'string', default: '', description: 'Product code, up to 60 characters. An empty string clears the code.', routing: { send: { type: 'body', property: 'sku' } } },
+	{ displayName: 'Stock Quantity', name: 'stock_quantity', type: 'number', typeOptions: { minValue: 0, maxValue: 1000000000, numberPrecision: 0 }, default: 0, description: 'Units available. Zero means out of stock. Omit this field to leave stock unchanged.', routing: { send: { type: 'body', property: 'stock_quantity' } } },
 ];
 
 const camposDeProduto: INodeProperties[] = [
@@ -3236,6 +3240,7 @@ const camposDeCampo: INodeProperties[] = [
 		options: [
 			{ name: 'Contact', value: 'contact' },
 			{ name: 'Deal', value: 'deal' },
+			{ name: 'Product', value: 'product' },
 		],
 		default: 'contact',
 		displayOptions: mostrar('customField', ['create']),
@@ -3248,7 +3253,8 @@ const camposDeCampo: INodeProperties[] = [
 		options: [
 			{ name: 'Contact', value: 'contact' },
 			{ name: 'Deal', value: 'deal' },
-			{ name: 'Both', value: '' },
+			{ name: 'Product', value: 'product' },
+			{ name: 'All', value: '' },
 		],
 		default: '',
 		displayOptions: mostrar('customField', ['getAll']),
@@ -3340,7 +3346,7 @@ const operacoesDeNomeDoPainel: INodeProperties = {
 };
 
 const camposDeNomeDoPainel: INodeProperties[] = [
-	campoJson('panelName', ['set'], 'Names (JSON)', 'labels', 'Object of key and name, up to 32 characters each, like { "aba.crm": "Sales", "aba.agenda": "Appointments" }. Groups: grupo.main, grupo.marketing, grupo.automation. Tabs: aba.overview, aba.inbox, aba.handoff, aba.metrics, aba.crm, aba.contacts, aba.agenda, aba.campaigns, aba.links, aba.templates, aba.forms, aba.media-library, aba.ai-agent, aba.treino, aba.flow-automations, aba.integrations', '{}', undefined, true),
+	campoJson('panelName', ['set'], 'Names (JSON)', 'labels', 'Object of key and name, up to 32 characters each, like { "aba.produtos": "Imóveis", "aba.crm": "Sales" }. Groups: grupo.main, grupo.marketing, grupo.automation. Tabs: aba.overview, aba.inbox, aba.handoff, aba.metrics, aba.crm, aba.produtos, aba.contacts, aba.agenda, aba.campaigns, aba.links, aba.templates, aba.forms, aba.media-library, aba.ai-agent, aba.treino, aba.flow-automations, aba.integrations', '{}', undefined, true),
 ];
 
 // Agent Nucleo

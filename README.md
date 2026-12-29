@@ -117,7 +117,7 @@ The sender number is in `data.from` and the text in `data.message`.
 | Macro | Get Many, Run | `macros/list`, `macros/run` |
 | Pix Charge | Create, Get Many, Mark as Paid, Cancel | `pix/charge`, `pix/list`, `pix/markPaid`, `pix/cancel` |
 | Link | Create Campaign Link, Create Redirect Link, Get Many, Get Stats, Update, Delete | `links/*` |
-| Product | Create, Get Many, Update, Delete | `products/*` |
+| Product | Create, Get Many, Update, Delete (SKU, stock, purchase URL, custom fields) | `products/*` |
 | Media | Upload, Get Many, Delete | `media/*` |
 | Form | Create, Get, Update, Validate, Publish | `forms/create`, `forms/get`, `forms/update`, `forms/validate`, `forms/publish` |
 | Cadence | Get, Get Many, Enroll, Unenroll | `cadence/*` |
@@ -132,9 +132,9 @@ The sender number is in `data.from` and the text in `data.message`.
 | Contact | Get Suggestions, Decide Suggestion | `contacts/suggestions`, `contacts/decideSuggestion` |
 | CSAT | Get Many, Get Summary | `csat/list` |
 | Integration | Get Many, Get Activity | `integrations/list`, `integrations/activity` |
-| Custom Field | Create, Get Many, Update, Delete | `fields/*` |
+| Custom Field | Create, Get Many, Update, Delete (contact, deal or product) | `fields/*` |
 | Segment | Create, Get, Get Many, Get Contacts, Update, Delete | `segments/*` |
-| Panel Name | Get, Set | `account/getLabels`, `account/setLabels` |
+| Panel Name | Get, Set (catalog key: `aba.produtos`) | `account/getLabels`, `account/setLabels` |
 | Agent Nucleo | Create, Get Many, Update, Delete, Add Agent, Remove Agent, Set Agent Memory, Use Own Memory Only | `nucleo/*` |
 | Message | Send Audio, Send Sticker | `message/sendAudio`, `message/sendSticker` |
 | Message | Send Product, Send Catalog, Send Flow | `message/sendProduct`, `message/sendCatalog`, `message/sendFlow` |
