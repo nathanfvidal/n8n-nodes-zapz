@@ -3346,7 +3346,7 @@ const operacoesDeNomeDoPainel: INodeProperties = {
 };
 
 const camposDeNomeDoPainel: INodeProperties[] = [
-	campoJson('panelName', ['set'], 'Names (JSON)', 'labels', 'Object of key and name, up to 32 characters each, like { "aba.produtos": "Imóveis", "aba.crm": "Sales" }. Groups: grupo.main, grupo.marketing, grupo.automation. Tabs: aba.overview, aba.inbox, aba.handoff, aba.metrics, aba.crm, aba.produtos, aba.contacts, aba.agenda, aba.campaigns, aba.links, aba.templates, aba.forms, aba.media-library, aba.ai-agent, aba.treino, aba.flow-automations, aba.integrations', '{}', undefined, true),
+	campoJson('panelName', ['set'], 'Names (JSON)', 'labels', 'Object of key and name, up to 32 characters each, like { "aba.produtos": "Properties", "aba.crm": "Sales" }. Groups: grupo.main, grupo.marketing, grupo.automation. Tabs: aba.overview, aba.inbox, aba.handoff, aba.metrics, aba.crm, aba.produtos, aba.contacts, aba.agenda, aba.campaigns, aba.links, aba.templates, aba.forms, aba.media-library, aba.ai-agent, aba.treino, aba.flow-automations, aba.integrations', '{}', undefined, true),
 ];
 
 // Agent Nucleo

@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.15.0
+## 0.15.1
+
+- Use an English catalog label in the Panel Name example. Includes the catalog changes from 0.15.0.
+
+## 0.15.0 (unpublished)
 
 - Product creation and updates now support SKU, stock quantity, purchase URL and custom field values. Custom Field can create and list product definitions. Panel Name documents the catalog key, `aba.produtos`.
 

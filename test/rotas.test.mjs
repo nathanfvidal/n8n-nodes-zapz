@@ -635,7 +635,7 @@ test('Segment Filters (JSON) explains every API key and value in English', () =>
 
 test('package description is in English', () => {
 	const pacote = require('../package.json');
-	assert.equal(pacote.version, '0.14.0');
+	assert.equal(pacote.version, '0.15.1');
 	assert.doesNotMatch(pacote.description, /[ãçõé]|Nodes do|para o/);
 });
 
